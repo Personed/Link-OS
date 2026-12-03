@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+if [[ $# != 2 ]]; then
+    die 'uso: scripts/test-package-lifecycle <repositório completo inicial> <repositório de atualização>'
+fi
+if [[ $EUID != 0 ]] || ! grep -qx 'ID=arch' /etc/os-release ||
+    ! systemd-detect-virt --container --quiet; then
+    die 'execute como root em um contêiner Arch descartável'
+fi
+trap 'printf "Falha no ensaio de pacotes na linha %s.\n" "$LINENO" >&2' ERR
+
+previous=$(realpath -e -- "$1")
+current=$(realpath -e -- "$2")
+[[ $previous$current != *[[:space:]]* ]] || die 'use caminhos de repositório sem espaços'
+packages=("$DISTRO_ID"-{base,desktop,desktop-config,installer,keyring,memory-config,repo} "${DISTRO_ID}ctl")
+declare -A initial_version updated_version
+read_packages() {
+    local directory=$1
+    local -n versions=$2
+    local package archive entry name version files
+    for package in "${packages[@]}"; do
+        archive=("$directory/$package-"[0-9]*.pkg.tar.zst)
+        [[ ${#archive[@]} == 1 && -f ${archive[0]} ]] ||
+            die "esperado um arquivo para $package em $directory"
+        entry=$(pacman -Qp -- "${archive[0]}")
+        read -r name version <<< "$entry"
+        [[ $name == "$package" ]] || die "nome inesperado em $entry"
+        versions[$package]=$version
+        pacman -Qip -- "${archive[0]}"
+        files=$(pacman -Qlp -- "${archive[0]}")
+        printf '%s\n' "$files"
+        if awk '$2 ~ /^\/(home|etc\/skel)(\/|$)/ { found=1 } END { exit !found }' <<< "$files"; then
+            die "$package fornece arquivos destinados a contas pessoais"
+        fi
+    done
+}
+read_packages "$previous" initial_version
+read_packages "$current" updated_version
+for package in "${packages[@]}"; do
+    [[ $(vercmp "${updated_version[$package]}" "${initial_version[$package]}") == 1 ]] ||
+        die "o segundo repositório precisa atualizar $package"
+    if pacman -Qq "$package" >/dev/null 2>&1; then
+        die "o contêiner já tem $package instalado"
+    fi
+done
+
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+chmod 0711 "$scratch"
+pm() {
+    pacman --config "$scratch/pacman.conf" --noconfirm "$@"
+}
+select_repo() {
+    "$ROOT/scripts/arch-snapshot" > "$scratch/pacman.conf"
+    printf '\n[%s]\nSigLevel = Required TrustedOnly\nServer = file://%s\n' "$DISTRO_REPO" "$1" >> "$scratch/pacman.conf"
+}
+check_versions() {
+    local -n expected=$1
+    shift
+    local package
+    for package; do
+        [[ $(pm -Q "$package") == "$package ${expected[$package]}" ]]
+    done
+}
+check_live_overlay_absent() {
+    local path
+    for path in "/etc/$DISTRO_ID/live" "/etc/pacman.d/$DISTRO_ID-live.conf" \
+        "/etc/sudoers.d/50-$DISTRO_ID-live" "/usr/share/$DISTRO_ID/live-repo" \
+        "/usr/share/$DISTRO_ID/pacman-live.conf" "/usr/local/share/applications/$DISTRO_ID-install.desktop" \
+        /etc/greetd/live.toml /etc/systemd/system/greetd.service.d/90-live.conf \
+        /etc/systemd/system/getty@tty2.service.d/90-live.conf; do
+        [[ ! -e $path && ! -L $path ]] || die "arquivo do live encontrado: $path"
+    done
+    if getent passwd live >/dev/null; then die 'conta live encontrada'; fi
+}
+check_owner() {
+    [[ $(pm -Qqo "$2") == "$1" ]] || die "proprietário inesperado de $2"
+}
+
+printf '\n=== Instalação dos metapacotes do destino ===\n'
+public="$previous/$DISTRO_ID-signing.asc"
+fingerprint=$(fingerprint_of "$public" /etc/pacman.d/gnupg)
+pacman-key --add "$public"
+pacman-key --lsign-key "$fingerprint"
+select_repo "$previous"
+pm -Syyu "$DISTRO_ID-base" "$DISTRO_ID-desktop"
+for package in "$DISTRO_ID-installer" archinstall mkinitcpio-archiso; do
+    if pm -Qq "$package" >/dev/null 2>&1; then die "pacote exclusivo do live encontrado: $package"; fi
+done
+[[ ! -e /usr/bin/$DISTRO_ID-install ]]
+check_live_overlay_absent
+check_owner "$DISTRO_ID-base" "/usr/lib/$DISTRO_ID/identity"
+check_owner "$DISTRO_ID-memory-config" /usr/lib/systemd/zram-generator.conf.d/50-distro.conf
+check_owner "$DISTRO_ID-desktop-config" "/usr/share/$DISTRO_ID/hyprland.lua"
+check_owner "$DISTRO_ID-desktop-config" "/usr/share/$DISTRO_ID/caelestia-shell.json"
+check_owner "$DISTRO_ID-repo" "/etc/pacman.d/$DISTRO_ID-repo.conf"
+check_owner "$DISTRO_ID-keyring" "/usr/share/pacman/keyrings/$DISTRO_ID.gpg"
+check_owner "${DISTRO_ID}ctl" "/usr/bin/${DISTRO_ID}ctl"
+printf 'Destino com %s pacotes, sem instalador, conta ou arquivos exclusivos da mídia live.\n' "$(pm -Qq | wc -l)"
+
+printf '\n=== Instalação separada do pacote da mídia ===\n'
+pm -S "$DISTRO_ID-installer"
+check_versions initial_version "${packages[@]}"
+pm -Dk
+pm -Qkk "${packages[@]}"
+check_owner "$DISTRO_ID-installer" "/usr/bin/$DISTRO_ID-install"
+check_live_overlay_absent
+
+fixture_home=$scratch/home
+install -d -m 0700 -o nobody "$fixture_home"
+runuser -u nobody -- bash -e -c '
+    cd -- "$1"
+    mkdir -p .config/{alacritty,hypr,caelestia}
+    printf "[font]\nsize = 14\n" > .config/alacritty/alacritty.toml
+    printf "return {}\n" > .config/hypr/local.lua
+    printf "{}\n" > .config/caelestia/shell.json
+' _ "$fixture_home"
+personal_hashes() {
+    runuser -u nobody -- sha256sum "$fixture_home"/.config/{alacritty/alacritty.toml,hypr/local.lua,caelestia/shell.json}
+}
+personal_before=$(personal_hashes)
+alacritty=/etc/alacritty/alacritty.toml
+[[ ! -e $alacritty.pacnew && ! -e $alacritty.pacsave ]]
+updated_config=("$current/$DISTRO_ID-desktop-config-"[0-9]*.pkg.tar.zst)
+bsdtar -xOf "${updated_config[0]}" "${alacritty#/}" > "$scratch/alacritty.updated"
+cp -- "$alacritty" "$scratch/alacritty.original"
+! cmp -s "$scratch/alacritty.updated" "$scratch/alacritty.original" || die 'faltou alterar o default no pacote de atualização'
+sed -i 's/^size = .*/size = 19/' "$alacritty"
+grep -qxF 'size = 19' "$alacritty"
+! cmp -s "$alacritty" "$scratch/alacritty.original" || die 'faltou alterar o arquivo administrativo'
+cp -- "$alacritty" "$scratch/alacritty.local"
+
+printf '\n=== Atualização dos oito pacotes próprios ===\n'
+select_repo "$current"
+pm -Syyu
+check_versions updated_version "${packages[@]}"
+pm -Dk
+check_live_overlay_absent
+cmp -- "$alacritty" "$scratch/alacritty.local"
+cmp -- "$alacritty.pacnew" "$scratch/alacritty.updated"
+[[ $(personal_hashes) == "$personal_before" ]]
+printf 'Preferências pessoais preservadas. O novo default foi gravado em %s.pacnew.\n' "$alacritty"
+
+printf '\n=== Remoção dos oito pacotes próprios ===\n'
+pm -R "${packages[@]}"
+for package in "${packages[@]}"; do
+    if pm -Qq "$package" >/dev/null 2>&1; then die "pacote ainda instalado: $package"; fi
+done
+pm -Dk
+[[ ! -e $alacritty && ! -e /usr/bin/${DISTRO_ID}ctl && ! -e /usr/bin/$DISTRO_ID-install ]]
+cmp -- "$alacritty.pacsave" "$scratch/alacritty.local"
+[[ $(personal_hashes) == "$personal_before" ]]
+printf 'Os oito pacotes foram removidos. Preferências pessoais e %s.pacsave preservados.\n' "$alacritty"

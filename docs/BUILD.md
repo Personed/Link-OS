@@ -75,6 +75,13 @@ O modo padrão gera e reutiliza uma chave de desenvolvimento em `work/signing/de
 
 Para diagnosticar apenas o empacotamento próprio em Arch, `scripts/build-packages --own-only` pula as receitas externas e gera um repositório parcial depois de `scripts/build-repo`. Esse repositório serve ao teste do pacman e de `distroctl`. O metapacote de desktop ainda referencia Caelestia, por isso o ciclo da ISO usa o build completo.
 
+Para validar instalação, atualização e remoção dos oito pacotes próprios,
+siga o [ensaio da LOS-006](planning/PACKAGE_LIFECYCLE_VALIDATION.md) em um
+contêiner Arch descartável. A primeira transação instala os metapacotes
+do destino com as dependências reais. As etapas seguintes verificam a
+versão instalada, os arquivos empacotados e a preservação das preferências
+do usuário e do administrador.
+
 ## ISO UEFI
 
 ```bash
