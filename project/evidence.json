@@ -44,6 +44,29 @@
         "https://github.com/Personed/Link-OS/blob/main/docs/planning/DASHBOARD_VALIDATION.md"
       ],
       "summary": "Publicados PRD, SDD, roadmap, critérios, catálogo de 38 issues e oito marcos. Site público verificado em navegador: visão geral, busca por zram, filtros, links reais de issues, candidata indefinida e atualização após a conclusão de LOS-001. Workflow de publicação aprovado e 28 testes das regras e do build aprovados. A entrega do painel não aprova os gates da ISO."
+    },
+    "LOS-004": {
+      "status": "pending",
+      "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
+      "environment": "review",
+      "validatedAt": "2026-12-03T17:33:55-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/4"
+      ],
+      "summary": "A instância recebeu HTTP 403 no CONNECT para os bancos core e extra do Arch Linux Archive e para os mirrors oficiais geo e fastly. A resolução e a verificação do snapshot oficial precisam de um ambiente Arch descartável com acesso a essas fontes."
+    },
+    "LOS-036": {
+      "status": "passed",
+      "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
+      "environment": "review",
+      "validatedAt": "2026-12-03T17:33:55-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/36",
+        "https://github.com/Personed/Unify/commit/661f3eb252d4fff7c2e3d732d9470da0ca3768c3",
+        "https://github.com/Personed/Unify/actions/runs/47041897502",
+        "https://github.com/Personed/Unify/blob/661f3eb252d4fff7c2e3d732d9470da0ca3768c3/docs/BLOCKERS.md"
+      ],
+      "summary": "Auditoria em docs/planning/UNIFY.md conferiu a receita fixada e o SHA-256 do tarball, dependências, contrato JSON, capacidades e licença pendente. O build e os 38 testes upstream passaram. A CLI consultou dpkg em Debian e 171 registros Pacman em Arch descartável, sem alterar o banco de pacotes. A evidência cobre a auditoria da CLI."
     }
   },
   "gateEvidence": {}
