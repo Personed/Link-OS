@@ -2,6 +2,8 @@
 
 Data do levantamento: 3 de dezembro de 2026. Estado atual: **published_awaiting_audit** — código publicado, aguardando auditoria.
 
+O [relatório de auditoria LOS-002](BASELINE_AUDIT.md) registra a matriz dos requisitos, os ensaios reproduzidos e as lacunas sobre a revisão `310c170`. O fechamento da tarefa e a atualização pública dependem da integração. [Issue #2](https://github.com/Personed/Link-OS/issues/2)
+
 ## Cronologia observada
 
 O mantenedor informou que o Codex concluiu o prompt de implementação da distro e o complemento de integração futura com o Unify. Também esclareceu, naquele momento, que não havia autorizado o envio desse código ao GitHub.
