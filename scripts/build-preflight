@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+usage() {
+    printf '%s\n' 'Uso: scripts/build-preflight packages [--own-only] | repo | iso [saida]'
+}
+
+stage=${1-}
+own_only=false
+case $stage in
+    -h|--help) usage; exit ;;
+    packages)
+        case ${2-} in
+            '') [[ $# == 1 ]] || die 'argumentos inválidos para packages' ;;
+            --own-only) [[ $# == 2 ]] || die 'argumentos inválidos para packages'; own_only=true ;;
+            *) die 'uso: scripts/build-preflight packages [--own-only]' ;;
+        esac
+        tools=(makepkg cargo cc fakeroot gpg flock python3)
+        packages=(base-devel gcc rust rustup python gnupg)
+        if ! $own_only; then
+            tools+=(sudo pacman-key pacman-conf sha256sum)
+            packages+=(sudo)
+        fi
+        ;;
+    repo)
+        [[ $# == 1 ]] || die 'uso: scripts/build-preflight repo'
+        tools=(repo-add gpg gpgv flock)
+        packages=(gnupg)
+        ;;
+    iso)
+        [[ $# -le 2 ]] || die 'uso: scripts/build-preflight iso [saida]'
+        tools=(gpg curl tar sha256sum python3 openssl flock pacman-conf pacman-key pacstrap
+            arch-chroot gpgconf mksquashfs mkfs.fat mmd mcopy xorriso bsdtar unshare mount umount)
+        packages=(arch-install-scripts dosfstools libisoburn squashfs-tools mtools libarchive util-linux)
+        ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+resolve_build_directory() {
+    local requested=$1 directory
+    directory=$(realpath -m -- "$requested")
+    while [[ ! -e $directory ]]; do
+        directory=$(dirname -- "$directory")
+    done
+    [[ -d $directory && -w $directory && -x $directory ]] ||
+        die "diretório do build sem acesso de gravação: $directory (para $requested)"
+    printf '%s\n' "$directory"
+}
+
+check_build_space() {
+    local requested=$1 directory=$2 available
+    available=$(LC_ALL=C df -k --output=avail -- "$directory" | awk 'NR == 2 {print $1}')
+    [[ $available =~ ^[0-9]+$ ]] || die "não foi possível medir o espaço em $directory"
+    printf 'Espaço livre para %s: %s KiB\n' "$requested" "$available"
+    (( available > 0 )) || die "sem espaço livre em $directory"
+}
+
+check_arch_keyring() {
+    local keyring=/usr/share/pacman/keyrings/archlinux.gpg
+    [[ -r $keyring && -s $keyring ]] || die 'keyring oficial ausente ou vazio: instale archlinux-keyring'
+}
+
+check_package_snapshot() {
+    local repository server snapshot_server
+    sudo -n true || die 'o build completo requer sudo sem senha no ambiente Arch descartável'
+    printf 'sudo não interativo: disponível\n'
+    check_arch_keyring
+    [[ $(pacman-conf --repo-list) == $'core\nextra' ]] ||
+        die 'configure o builder descartável com scripts/arch-snapshot (somente core e extra)'
+    snapshot_server=$(arch_snapshot_server)
+    for repository in core extra; do
+        server=${snapshot_server//\$repo/$repository}
+        server=${server//\$arch/$DISTRO_ARCH}
+        [[ $(pacman-conf --repo "$repository" Server) == "$server" ]] ||
+            die "configure $repository para o snapshot $ARCH_SNAPSHOT_DATE com scripts/arch-snapshot"
+    done
+    check_arch_snapshot_databases "$(pacman-conf DBPath)"
+}
+
+check_iso_mounts() (
+    local parent=$1 probe
+    probe=$(mktemp -d "$parent/.preflight.XXXXXXXX")
+    trap 'rm -rf -- "$probe"' EXIT
+    mkdir -- "$probe/source" "$probe/target"
+    touch -- "$probe/source/probe"
+    set_iso_namespace_command
+    printf 'Namespace usado na ISO: %s\n' "${run_arch[*]}"
+    "${run_arch[@]}" bash -ec '
+        mount -t tmpfs -o size=64k tmpfs "$1/target"
+        touch -- "$1/target/probe"
+        umount -- "$1/target"
+        mount --bind "$1/source" "$1/target"
+        test -f "$1/target/probe"
+        umount -- "$1/target"
+    ' _ "$probe" || die 'montagens no namespace privado indisponíveis. Use Arch com mapeamentos subuid/subgid ou execute como root com CAP_SYS_ADMIN em uma VM descartável.'
+    printf 'Montagens no namespace privado: tmpfs e bind verificadas\n'
+)
+
+# shellcheck source=/dev/null
+source /etc/os-release
+printf 'Etapa: %s\nSistema: %s\nKernel/arquitetura: %s\nUID efetivo: %s\n' \
+    "$stage" "${PRETTY_NAME:-$ID}" "$(uname -srm)" "$EUID"
+work_target=$ROOT/work
+if [[ $stage == iso ]]; then work_target+=/iso; fi
+work_directory=$(resolve_build_directory "$work_target")
+check_build_space "$work_target" "$work_directory"
+require_arch
+if [[ $stage != iso ]]; then
+    (( EUID != 0 )) || die "execute a etapa $stage como usuário sem privilégios"
+fi
+need pacman
+printf 'Snapshot Arch configurado no projeto: %s\n' "$ARCH_SNAPSHOT_DATE"
+for package in pacman archlinux-keyring "${packages[@]}"; do
+    if installed=$(LC_ALL=C pacman -Q "$package" 2>/dev/null); then
+        printf '%s\n' "$installed"
+    fi
+done
+need "${tools[@]}"
+case $stage in
+    packages)
+        cargo --version
+        if ! $own_only; then check_package_snapshot; fi
+        ;;
+    iso)
+        output=${2:-$ROOT/out}
+        output_directory=$(resolve_build_directory "$output")
+        check_build_space "$output" "$output_directory"
+        check_arch_keyring
+        printf 'Archiso: %s\n' "$ARCHISO_VERSION"
+        check_iso_mounts "$work_directory"
+        ;;
+esac
+printf 'Preflight de %s aprovado.\n' "$stage"

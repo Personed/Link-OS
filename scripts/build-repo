@@ -16,9 +16,7 @@ if [[ $mode == production ]]; then
     [[ -d ${GNUPGHOME:-} ]] || die 'defina GNUPGHOME com a chave privada de produção importada'
     check_fingerprint "${DISTRO_SIGNING_FINGERPRINT:-}"
 fi
-require_arch
-[[ $EUID != 0 ]] || die 'execute a assinatura como usuário sem privilégios'
-need repo-add gpg gpgv flock
+"$ROOT/scripts/build-preflight" repo
 work=$ROOT/work
 mkdir -p "$work"
 exec 8>"$work/.repo.lock"
