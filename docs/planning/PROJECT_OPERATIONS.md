@@ -227,6 +227,8 @@ Veja [READINESS.md](READINESS.md) para os cenários e resultados exigidos além 
 
 O build lê as evidências versionadas junto ao snapshot do GitHub. O resultado estático é publicado no GitHub Pages. Credenciais permanecem no ambiente do job.
 
+Os arquivos JavaScript e CSS recebem nomes derivados de seu conteúdo no build. Cada HTML publicado referencia os arquivos da mesma versão, evitando misturar uma interface antiga em cache com uma publicação nova.
+
 A habilitação do GitHub Pages é uma configuração do repositório. Uma execução bem-sucedida do painel não deve ser cadastrada como build da ISO.
 
 O campo **isoWorkflowFiles** em config.json identifica `.github/workflows/release.yml`, presente na implementação publicada, como pipeline da ISO. Nenhuma execução desse workflow foi encontrada na primeira publicação do painel. Mantenha nesse campo somente workflows que realmente constroem a ISO. O painel também exige um asset com extensão .iso para apresentar uma release como entrega de ISO.

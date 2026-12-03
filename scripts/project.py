@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -490,10 +491,20 @@ def build_site(root, output, status):
             shutil.copytree(item, target, dirs_exist_ok=True)
         else:
             shutil.copy2(item, target)
+    index = output / "index.html"
+    if not index.is_file():
+        raise ValueError("O site precisa conter index.html.")
+    # New HTML must never load an older cached interface after a Pages deployment.
+    html = index.read_text(encoding="utf-8")
+    for filename in ("app.js", "styles.css"):
+        asset = output / filename
+        digest = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
+        versioned_name = f"{asset.stem}.{digest}{asset.suffix}"
+        shutil.copy2(asset, output / versioned_name)
+        html = html.replace(f"./{filename}", f"./{versioned_name}")
+    index.write_text(html, encoding="utf-8")
     write_json(output / "data/status.json", status)
     (output / ".nojekyll").write_text("", encoding="utf-8")
-    if not (output / "index.html").is_file():
-        raise ValueError("O site precisa conter index.html.")
 
 
 def main():

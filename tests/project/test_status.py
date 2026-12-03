@@ -1,6 +1,8 @@
 import copy
 import importlib.util
 from pathlib import Path
+import re
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,6 +75,25 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(result["summary"]["readinessPassed"], 0)
         self.assertEqual(result["readiness"]["status"], "not_ready")
         self.assertEqual(result["nextAction"]["taskId"], "LOS-001")
+
+    def test_new_html_references_current_assets_despite_browser_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "site"
+            source.mkdir()
+            (source / "index.html").write_text('<link href="./styles.css"><script src="./app.js"></script>')
+            (source / "styles.css").write_text('body { color: white; }')
+            (source / "app.js").write_text('/* first interface */')
+            output = root / "dist"
+            project.build_site(root, output, {})
+            first = re.findall(r'\./([^\"]+)', (output / "index.html").read_text())
+            self.assertTrue(all((output / name).is_file() for name in first))
+            (source / "app.js").write_text('/* updated interface */')
+            project.build_site(root, output, {})
+            second = re.findall(r'\./([^\"]+)', (output / "index.html").read_text())
+            self.assertEqual(first[0], second[0])
+            self.assertNotEqual(first[1], second[1])
+            self.assertEqual((output / second[1]).read_text(), '/* updated interface */')
 
     def test_closed_issues_without_evidence_never_approve_iso(self):
         self.close_all()
