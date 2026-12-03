@@ -54,6 +54,10 @@ key="$repo/$DISTRO_ID-signing.asc"
 
 run_arch=()
 if ! $profile_only; then
+    for field in ARCH_SNAPSHOT_DATE ARCH_CORE_DB_SHA256 ARCH_EXTRA_DB_SHA256; do
+        [[ $(build_value "$field" "$build_info") == "${!field}" ]] ||
+            fail "$field ausente ou divergente em $build_info. Reconstrua os pacotes completos com o snapshot fixado."
+    done
     [[ $(uname -m) == "$DISTRO_ARCH" ]] || fail "O build exige $DISTRO_ARCH."
     # shellcheck source=/dev/null
     . /etc/os-release
@@ -125,9 +129,10 @@ profile="$scratch/desktop"
 printf 'Perfil gerado em %s\n' "$profile"
 $profile_only && exit 0
 
-# Check Archinstall on the same mirror configuration before building, without a host DB sync.
+# Verify the selected official databases and version without a host DB sync.
 install -d -- "$scratch/sync"
 "${run_arch[@]}" pacman --config "$profile/pacman.conf" --dbpath "$scratch/sync" --logfile "$scratch/pacman.log" -Sy
+check_arch_snapshot_databases "$scratch/sync"
 version=$(LC_ALL=C pacman --config "$profile/pacman.conf" --dbpath "$scratch/sync" -Si archinstall |
     awk '$1 == "Version" && $2 == ":" { print $3 }')
 version_matches() {
@@ -136,7 +141,10 @@ version_matches() {
 }
 version_matches "$version" || fail "Archinstall $version não corresponde à versão $ARCHINSTALL_VERSION fixada."
 
-"${run_arch[@]}" "$scratch/source/archiso/mkarchiso" -v -w "$scratch/work" -o "$scratch/images" "$profile"
+# pacstrap syncs again. Give it the verified databases and use the archive only for packages.
+lock_arch_snapshot_databases "$profile/pacman.conf" "$scratch/sync" > "$scratch/pacman-locked.conf"
+"${run_arch[@]}" "$scratch/source/archiso/mkarchiso" -v -C "$scratch/pacman-locked.conf" \
+    -w "$scratch/work" -o "$scratch/images" "$profile"
 image="$scratch/images/$DISTRO_ID-$DISTRO_VERSION-$DISTRO_ARCH.iso"
 media="$scratch/work/iso/$DISTRO_INSTALL_DIR"
 packages="$media/pkglist.$DISTRO_ARCH.txt"

@@ -10,8 +10,8 @@ usage() {
 [[ $# == 4 ]] || usage
 profile_source=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 project_root=$(cd -- "$profile_source/../.." && pwd -P)
-# shellcheck source=../../project.conf
-source "$project_root/project.conf"
+# shellcheck source=../../scripts/lib/common.sh
+source "$project_root/scripts/lib/common.sh"
 releng=$(realpath -- "$1")
 repo=$(realpath -- "$2")
 keyring=$(realpath -- "$3")
@@ -95,9 +95,11 @@ write_pacman_conf() {
 }
 awk -v keyring="$keyring" '
     /^\[options\]$/ { print; print "GPGDir = " keyring; next }
+    /^[[:space:]]*\[/ { exit }
     /^LocalFileSigLevel[[:space:]]*=/ { print "LocalFileSigLevel = Required TrustedOnly"; next }
     { print }
 ' "$releng/pacman.conf" > "$profile/pacman.conf"
+write_arch_snapshot_repositories >> "$profile/pacman.conf"
 write_pacman_conf "file://$repo" >> "$profile/pacman.conf"
 
 live_repo="/usr/share/$DISTRO_ID/live-repo"

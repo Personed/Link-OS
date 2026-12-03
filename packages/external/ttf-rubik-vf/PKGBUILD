@@ -5,6 +5,7 @@ pkgrel=3
 _commit=e337a5f69a9bea30e58d05bd40184d79cc099628
 pkgdesc='Rubik sans serif variable font family'
 arch=(any)
+options=(!debug)
 url='https://github.com/googlefonts/rubik'
 license=('OFL-1.1')
 source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/googlefonts/rubik/tar.gz/$_commit")

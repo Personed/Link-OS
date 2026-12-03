@@ -1,7 +1,7 @@
 # Adapted from AUR libcava at 39403443c8208f5d9adaaed7c8347c439efe52cf.
 pkgname=libcava
 pkgver=1.0.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Cava spectrum analysis as a shared library'
 arch=(x86_64)
 url='https://github.com/LukashonakV/cava'
