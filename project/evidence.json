@@ -58,6 +58,18 @@
       ],
       "summary": "Em Arch x86_64 descartável, os dois bancos do snapshot e sete fontes externas tiveram hashes conferidos. O build produziu oito pacotes próprios, seis externos e quatro de símbolos. O perfil UEFI verificou os 18 arquivos assinados e a resolução do pacman listou 652 pacotes. O relatório em docs/planning/BUILD_INPUTS_VALIDATION.md registra o artefato de componentes, a resolução, o alvo x86-64 de base e os limites do ambiente. A produção da ISO e o boot em VM ficam em LOS-009 e LOS-010."
     },
+    "LOS-005": {
+      "status": "passed",
+      "commit": "63225d51a17f6c22e1381b7d598f242ce3adc1e9",
+      "environment": "vm",
+      "validatedAt": "2026-12-03T18:43:41-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/5",
+        "https://archive.archlinux.org/iso/2026.12.01/",
+        "https://archive.archlinux.org/repos/2026/12/03/core/os/x86_64/linux-7.3.6.arch1-2-x86_64.pkg.tar.zst"
+      ],
+      "summary": "A revisão final do preflight passou em VM Arch x86_64 QEMU TCG para a ISO como UID 0 e UID 1000, com montagens reais de tmpfs e bind. As sondas de pacotes completos, pacotes próprios e assinatura passaram na VM como UID 1000. O contêiner Arch construiu e assinou 18 arquivos de pacotes e gerou o perfil UEFI. As sondas recusaram sistema incompatível, ferramenta ausente, diretório inválido e namespace indisponível. O relatório docs/planning/BUILD_ENVIRONMENT_VALIDATION.md registra versões, logs, artefatos de componentes e limites do ambiente. A construção e o boot da ISO ficam em LOS-009 e LOS-010."
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
