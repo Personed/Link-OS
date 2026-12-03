@@ -18,6 +18,19 @@
         "https://github.com/Personed/Link-OS/blob/main/docs/planning/DASHBOARD_VALIDATION.md"
       ],
       "summary": "Conferidos o commit recebido, a presença dos diretórios da distro e a integração do planejamento sobre o histórico existente. Os fontes da implementação foram preservados. Auditoria funcional e testes da ISO permanecem pendentes em LOS-002 e marcos seguintes."
+    },
+    "LOS-003": {
+      "status": "passed",
+      "commit": "3bfef88a00346cae39bad766c8c82ec36507ba26",
+      "environment": "review",
+      "validatedAt": "2026-12-03T20:02:11+00:00",
+      "links": [
+        "https://personed.github.io/Link-OS/",
+        "https://github.com/Personed/Link-OS/issues",
+        "https://github.com/Personed/Link-OS/actions/runs/47191127625",
+        "https://github.com/Personed/Link-OS/blob/main/docs/planning/DASHBOARD_VALIDATION.md"
+      ],
+      "summary": "Publicados PRD, SDD, roadmap, critérios, catálogo de 38 issues e oito marcos. Site público verificado em navegador: visão geral, busca por zram, filtros, links reais de issues, candidata indefinida e atualização após a conclusão de LOS-001. Workflow de publicação aprovado e 28 testes das regras e do build aprovados. A entrega do painel não aprova os gates da ISO."
     }
   },
   "gateEvidence": {}
