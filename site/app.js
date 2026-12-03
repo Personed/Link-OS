@@ -105,6 +105,13 @@
     }).format(date);
   }
 
+  function isCurrentSync(data) {
+    const sync = data.sync || {};
+    const fetchedAt = typeof sync.issueFetchedAt === "string" ? Date.parse(sync.issueFetchedAt) : NaN;
+    const age = Date.now() - fetchedAt;
+    return sync.status === "live" && Number.isFinite(fetchedAt) && age >= 0 && age <= 48 * 60 * 60 * 1000;
+  }
+
   function badge(label, status) {
     const allowed = ["pending", "passed", "failed", "blocked", "in_progress", "todo", "cancelled", "awaiting_validation", "verified", "success", "failure", "unknown"];
     return element("span", `status-badge status-${allowed.includes(status) ? status : "unknown"}`, label);
@@ -120,7 +127,7 @@
     notice.className = "data-notice";
     const referenceDate = new Date(sync.issueFetchedAt || data.generatedAt || "");
     const stale = Number.isFinite(referenceDate.getTime()) && Date.now() - referenceDate.getTime() > 48 * 60 * 60 * 1000;
-    if (sync.status === "live" && fetched && !stale) {
+    if (isCurrentSync(data)) {
       notice.classList.add("is-healthy");
       notice.append(element("span", "", "Dados sincronizados com o GitHub."));
     } else if (sync.status === "unavailable") {
@@ -147,8 +154,11 @@
     const gates = count(summary.readinessTotal);
     const percent = Math.min(100, number(summary.readinessPercent));
     const status = $("project-status");
-    const isReady = readiness.status === "ready" && gates > 0 && passed === gates;
-    status.textContent = isReady ? "Critérios de uso principal atendidos" : IMPLEMENTATION_LABELS[project.implementationStatus] || "Em validação";
+    const completeRecord = gates > 0 && passed === gates;
+    const currentSync = isCurrentSync(data);
+    const needsRefresh = completeRecord && !currentSync;
+    const isReady = readiness.status === "ready" && completeRecord && currentSync;
+    status.textContent = isReady ? "Critérios de uso principal atendidos" : needsRefresh ? "Prontidão precisa de atualização" : IMPLEMENTATION_LABELS[project.implementationStatus] || "Em validação";
     status.className = `status-badge ${isReady ? "status-passed" : "status-pending"}`;
     $("project-description").textContent = text(project.description, "Cada etapa aproxima o Link OS de uma ISO pronta para ser seu sistema principal. Aqui, progresso vem acompanhado de evidência.");
     $("implementation-note").textContent = project.implementationStatus === "awaiting_publication"
@@ -157,16 +167,22 @@
         ? "Código disponível no repositório; a auditoria da implementação ainda está pendente."
         : "O estado do projeto é acompanhado por issues e evidências versionadas.";
     $("readiness-percentage").textContent = gates ? `${Math.round(percent)}%` : "—";
-    $("readiness-count").textContent = gates ? `${passed} de ${gates} critérios obrigatórios aprovados` : "Critérios ainda não definidos";
+    $("readiness-caption").textContent = needsRefresh ? "registro anterior" : "comprovado";
+    $("readiness-count").textContent = needsRefresh
+      ? `${passed} de ${gates} critérios aprovados no último registro. Atualize a sincronização para confirmar a prontidão.`
+      : gates ? `${passed} de ${gates} critérios obrigatórios aprovados` : "Critérios ainda não definidos";
     $("readiness-ring").style.setProperty("--progress", `${percent * 3.6}deg`);
-    $("readiness-ring").setAttribute("aria-label", gates ? `Prontidão comprovada: ${Math.round(percent)} por cento. ${passed} de ${gates} critérios obrigatórios aprovados.` : "Prontidão não aferida: faltam critérios definidos.");
+    $("readiness-ring").classList.toggle("is-historical", needsRefresh);
+    $("readiness-ring").setAttribute("aria-label", needsRefresh
+      ? `Registro anterior: ${Math.round(percent)} por cento. ${passed} de ${gates} critérios aprovados. Atualize a sincronização antes de confirmar a prontidão.`
+      : gates ? `Prontidão comprovada: ${Math.round(percent)} por cento. ${passed} de ${gates} critérios obrigatórios aprovados.` : "Prontidão não aferida: faltam critérios definidos.");
     $("metric-completed").textContent = count(summary.completedTasks);
     $("metric-total").textContent = `de ${total}`;
     $("metric-verified").textContent = count(summary.verifiedTasks);
     $("metric-progress").textContent = count(summary.inProgressTasks);
     $("metric-blocked").textContent = count(summary.blockedTasks);
     $("nav-task-count").textContent = total;
-    $("gate-summary").textContent = gates ? `${passed} aprovados · ${Math.max(0, gates - passed)} pendentes` : "Aguardando critérios";
+    $("gate-summary").textContent = needsRefresh ? `${passed} aprovados no último registro · atualizar dados` : gates ? `${passed} aprovados · ${Math.max(0, gates - passed)} pendentes` : "Aguardando critérios";
     const releaseBlockers = count(summary.releaseBlockers ?? summary.additionalBlockers);
     const blockersNotice = $("release-blockers-notice");
     blockersNotice.hidden = releaseBlockers === 0;
@@ -192,6 +208,50 @@
     const release = data.latestRelease || {};
     $("release-status").textContent = release.status === "available" ? text(release.name, "Release disponível para consulta") : "Nenhuma ISO publicada";
     setLink("release-link", "Consultar release e artefatos", release.status === "available" ? release.url : null);
+    renderCandidate(data.readiness?.candidate);
+  }
+
+  function renderCandidate(candidate) {
+    const container = $("candidate-details");
+    container.replaceChildren();
+    const version = text(candidate?.version);
+    const commit = text(candidate?.commit);
+    const sha256 = text(candidate?.sha256);
+    const releaseLink = externalLink("Consultar release da candidata", candidate?.releaseUrl);
+    if (!version && !commit && !sha256 && !releaseLink) {
+      container.append(element("p", "candidate-empty", "Sem candidata definida. Versão, commit e SHA-256 serão exibidos quando uma ISO for vinculada à avaliação."));
+      return;
+    }
+    const fields = element("dl", "candidate-fields");
+    fields.append(element("dt", "", "Versão"), element("dd", "", version || "Não informada"));
+    const commitField = element("dd", "candidate-commit");
+    const commitValue = element("code", "candidate-code", commit ? commit.slice(0, 12) : "Não informado");
+    if (commit) commitValue.title = commit;
+    commitField.append(commitValue);
+    const copyStatus = element("p", "candidate-copy-status");
+    copyStatus.setAttribute("role", "status");
+    copyStatus.setAttribute("aria-live", "polite");
+    if (commit) {
+      const copyButton = element("button", "text-button candidate-copy", "Copiar");
+      copyButton.type = "button";
+      copyButton.setAttribute("aria-label", "Copiar o identificador completo do commit da candidata");
+      copyButton.addEventListener("click", async () => {
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+          await navigator.clipboard.writeText(commit);
+          copyStatus.textContent = "Commit completo copiado.";
+        } catch (_) {
+          commitValue.textContent = commit;
+          copyStatus.textContent = "Selecione o commit completo acima para copiar. A cópia automática não está disponível neste navegador.";
+        }
+      });
+      commitField.append(copyButton);
+    }
+    const checksumField = element("dd", "candidate-checksum");
+    checksumField.append(element("code", "candidate-code", sha256 || "Não informado"));
+    fields.append(element("dt", "", "Commit"), commitField, element("dt", "", "SHA-256"), checksumField);
+    container.append(fields, copyStatus);
+    if (releaseLink) container.append(releaseLink);
   }
 
   function renderMilestones(data) {

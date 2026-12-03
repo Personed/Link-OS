@@ -223,13 +223,13 @@ Veja [READINESS.md](READINESS.md) para os cenários e resultados exigidos além 
 
 **project-checks.yml** verifica o catálogo, as evidências e o código de acompanhamento.
 
-**project-pages.yml** atualiza o painel em alterações relevantes no main, eventos de issues e releases, execução manual e uma coleta periódica a cada seis horas. A etapa que cria labels, milestones e issues é restrita aos eventos de push ou à execução manual previstos no workflow.
+**project-pages.yml** atualiza o painel em commits no main, eventos de issues e releases, conclusão do workflow Release, execução manual e uma coleta periódica a cada seis horas. A etapa que cria labels, milestones e issues é restrita aos eventos de push ou à execução manual previstos no workflow.
 
 O build lê as evidências versionadas junto ao snapshot do GitHub. O resultado estático é publicado no GitHub Pages. Credenciais permanecem no ambiente do job.
 
 A habilitação do GitHub Pages é uma configuração do repositório. Uma execução bem-sucedida do painel não deve ser cadastrada como build da ISO.
 
-O campo **isoWorkflowFiles** em config.json começa vazio. Depois que a implementação do Codex for auditada, acrescente apenas os caminhos de workflows que realmente constroem a ISO. O painel também exige um asset com extensão .iso para apresentar uma release como entrega de ISO.
+O campo **isoWorkflowFiles** em config.json identifica `.github/workflows/release.yml`, presente na implementação publicada, como pipeline da ISO. Nenhuma execução desse workflow foi encontrada na primeira publicação do painel. Mantenha nesse campo somente workflows que realmente constroem a ISO. O painel também exige um asset com extensão .iso para apresentar uma release como entrega de ISO.
 
 ## Tratamento de falhas
 
