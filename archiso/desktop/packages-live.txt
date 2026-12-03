@@ -1,0 +1,17 @@
+# Live-only entry points and UEFI storage tools drawn from releng.
+amd-ucode
+arch-install-scripts
+archinstall
+btrfs-progs
+cryptsetup
+dosfstools
+efibootmgr
+gptfdisk
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+mkinitcpio-nfs-utils
+parted
+sudo
+usbutils
+zsh

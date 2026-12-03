@@ -1,0 +1,29 @@
+# Adapted from AUR qt6-m3shapes-git at f4184f7e028ca685d9739a66725645830327b532.
+# The source revision is the one selected in Caelestia Shell v2.5.0's flake.lock.
+pkgname=qt6-m3shapes-git
+pkgver=r20260828.32ad9ce
+pkgrel=1
+_commit=32ad9ce328bb77ed349b40a3be10ee9ea610b8ab
+pkgdesc='Qt6 Material 3 Expressive shapes'
+arch=(x86_64)
+url='https://github.com/soramanew/m3shapes'
+license=('Apache-2.0')
+depends=(glibc libgcc libstdc++ qt6-base qt6-declarative)
+makedepends=(cmake ninja qt6-shadertools)
+provides=(qt6-m3shapes)
+conflicts=(qt6-m3shapes 'caelestia-shell<2.4.0')
+source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/soramanew/m3shapes/tar.gz/$_commit")
+sha256sums=('484e4ee71efe12f0b486532c4352b361b3fcda70ec3b260483d7cd6ef9f3778f')
+
+build() {
+    cmake -S "m3shapes-$_commit" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DINSTALL_QMLDIR=lib/qt6/qml
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "m3shapes-$_commit/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

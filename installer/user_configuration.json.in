@@ -1,0 +1,19 @@
+{
+  "version": "@ARCHINSTALL_VERSION@",
+  "script": "guided",
+  "kernels": ["@DISTRO_KERNEL@"],
+  "bootloader_config": {
+    "bootloader": "Systemd-boot",
+    "uki": false,
+    "removable": false
+  },
+  "locale_config": {
+    "kb_layout": "us",
+    "sys_lang": "en_US.UTF-8",
+    "sys_enc": "UTF-8"
+  },
+  "timezone": "UTC",
+  "network_config": {"type": "nm"},
+  "ntp": true,
+  "swap": {"enabled": false}
+}

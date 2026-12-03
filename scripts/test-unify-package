@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+
+if [[ $# != 2 ]]; then
+    printf '%s\n' 'Uso: scripts/test-unify-package <pacote-anterior> <pacote-atual>' >&2
+    exit 2
+fi
+if [[ $EUID != 0 ]] || ! grep -qx 'ID=arch' /etc/os-release ||
+    ! systemd-detect-virt --container --quiet; then
+    printf '%s\n' 'Execute como root em um contêiner Arch descartável.' >&2
+    exit 1
+fi
+if pacman -Qq unify-cli >/dev/null 2>&1 || [[ -e /usr/bin/unify ]]; then
+    printf '%s\n' 'O contêiner precisa começar sem o Unify.' >&2
+    exit 1
+fi
+
+package_version() {
+    local description name version
+    description=$(pacman -Qp -- "$1") || return
+    read -r name version <<< "$description"
+    if [[ $name != unify-cli || -z $version ]]; then
+        printf 'Esperado um pacote unify-cli: %s\n' "$1" >&2
+        return 1
+    fi
+    printf '%s\n' "$version"
+}
+
+previous=$(package_version "$1")
+current=$(package_version "$2")
+if [[ $(vercmp "$current" "$previous") != 1 ]]; then
+    printf '%s\n' 'A segunda versão precisa ser maior que a primeira.' >&2
+    exit 1
+fi
+
+scratch=$(mktemp -d)
+chmod 0711 "$scratch"
+export GNUPGHOME="$scratch/signing"
+cleanup() {
+    gpgconf --homedir "$GNUPGHOME" --kill all || true
+    gpgconf --homedir "$scratch/pacman-keys" --kill all || true
+    rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+install -d -m 0700 "$GNUPGHOME"
+mkdir "$scratch/repo" "$scratch/cache"
+account=nobody
+home=$scratch/home
+install -d -m 0700 -o "$account" "$home" "$home/images" "$home/system-share"
+database=$home/inventory.sqlite3
+cat > "$home/catalog.xml" <<'XML'
+<components>
+  <component type="console-application">
+    <id>org.example.LinkOsUnifySmokeBash</id>
+    <name>Bash</name>
+    <pkgname>bash</pkgname>
+  </component>
+</components>
+XML
+
+gpg --batch --pinentry-mode loopback --passphrase '' \
+    --quick-generate-key 'Unify local package test <unify-package@invalid>' ed25519 sign 0
+fingerprint=$(gpg --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10 }')
+gpg --batch --armor --export "$fingerprint" > "$scratch/test-key.asc"
+pacman-key --gpgdir "$scratch/pacman-keys" --init
+pacman-key --gpgdir "$scratch/pacman-keys" --add "$scratch/test-key.asc"
+pacman-key --gpgdir "$scratch/pacman-keys" --lsign-key "$fingerprint"
+cat > "$scratch/pacman.conf" <<CONF
+[options]
+Architecture = auto
+CacheDir = $scratch/cache
+LogFile = $scratch/pacman.log
+GPGDir = $scratch/pacman-keys
+SigLevel = Required TrustedOnly
+
+[unify-test]
+Server = file://$scratch/repo
+CONF
+
+publish() {
+    local package="$scratch/repo/${1##*/}"
+    cp -- "$1" "$package"
+    gpg --batch --local-user "$fingerprint" --output "$package.sig" --detach-sign "$package"
+    repo-add --sign --key "$fingerprint" --include-sigs "$scratch/repo/unify-test.db.tar.gz" "$package"
+}
+
+pm() {
+    pacman --config "$scratch/pacman.conf" --noconfirm "$@"
+}
+
+unify() {
+    runuser -u "$account" -- env -i PATH=/usr/bin HOME="$home" \
+        XDG_DATA_DIRS="$home/system-share" /usr/bin/unify --db "$database" --json "$@"
+}
+
+inspect_cli() {
+    local version=$1 bash_version
+    bash_version=$(pm -Q bash)
+    unify scan --appimage-dir "$home/images" --appstream "$home/catalog.xml" > "$scratch/scan.json"
+    unify search unify-cli > "$scratch/search.json"
+    unify info appstream:org.example.LinkOsUnifySmokeBash > "$scratch/bash.json"
+    unify providers > "$scratch/providers.json"
+    unify doctor > "$scratch/doctor.json"
+
+    python3 - "$scratch" "$version" "${bash_version#* }" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+folder, version, bash_version = sys.argv[1:]
+def read(name):
+    return json.loads((Path(folder) / f"{name}.json").read_text())
+
+def is_pacman(source):
+    return source == {"provider": "pacman", "scope": "system"}
+
+scan = read("scan")
+assert scan["distribution"] == "arch", scan
+native = next(row for row in scan["sources"] if is_pacman(row["source"]))
+assert native["status"] == "updated" and native["installations"] > 0, native
+bash = next(row for row in read("bash")["installations"] if is_pacman(row["installation"]["source"]))
+assert bash["installation"]["version"] == bash_version and bash["identity_trust"] == "catalog_matched", bash
+own = [row["installation"] for app in read("search") for row in app["installations"]]
+assert any(row["native_id"] == "unify-cli" and row["version"] == version and is_pacman(row["source"]) for row in own), own
+provider = next(row for row in read("providers") if row["provider"] == "pacman")
+caps = provider["capabilities"]
+assert provider["executable_installed"] and caps["discovery"], provider
+assert all(caps[key] == "unsupported" for key in ("check_updates", "install", "update", "remove")), caps
+assert read("doctor")["integrity_check"] == ["ok"]
+print(f"unify-cli {version}: {native['installations']} entradas Pacman e inventário íntegro")
+PY
+}
+
+publish "$1"
+pm -Syy unify-cli
+[[ $(pm -Q unify-cli) == "unify-cli $previous" ]]
+inspect_cli "$previous"
+checksum=$(sha256sum "$database")
+
+publish "$2"
+pm -Syu
+[[ $(pm -Q unify-cli) == "unify-cli $current" ]]
+[[ $(sha256sum "$database") == "$checksum" ]]
+inspect_cli "$current"
+checksum=$(sha256sum "$database")
+
+pm -R unify-cli
+if pm -Q unify-cli >/dev/null 2>&1; then
+    printf '%s\n' 'O pacman ainda registra o pacote após a remoção.' >&2
+    exit 1
+fi
+[[ ! -e /usr/bin/unify && $(sha256sum "$database") == "$checksum" ]]
+printf '%s\n' 'Instalação, atualização e remoção pelo pacman preservaram o inventário da CLI.'

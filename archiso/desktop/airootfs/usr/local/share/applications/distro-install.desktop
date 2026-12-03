@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Instalar @DISTRO_NAME@
+Comment=Instala o sistema no disco selecionado
+Exec=/usr/bin/alacritty -e /usr/bin/sudo /usr/bin/@DISTRO_ID@-install
+Icon=system-software-install
+Categories=System;
+Terminal=false

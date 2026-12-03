@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+[[ $# == 1 ]] || die "uso: scripts/render-config <arquivo>"
+# The identity values are shell-safe paths or display strings. Environment
+# overrides are limited to the validated build policy values.
+export DISTRO_ID DISTRO_NAME DISTRO_REPO DISTRO_INSTALL_DIR DISTRO_ARCH
+export DISTRO_VERSION DISTRO_KERNEL DISTRO_PKGREL DISTRO_CTL_PKGREL
+export ARCHISO_VERSION ARCHINSTALL_VERSION
+python3 - "$1" <<'PY'
+import os
+import re
+import sys
+from pathlib import Path
+
+allowed = {
+    "DISTRO_ID", "DISTRO_NAME", "DISTRO_REPO", "DISTRO_INSTALL_DIR",
+    "DISTRO_ARCH", "DISTRO_VERSION", "DISTRO_KERNEL", "DISTRO_PKGREL",
+    "DISTRO_CTL_PKGREL", "ARCHINSTALL_VERSION", "ARCHISO_VERSION",
+    "DISTRO_REPO_URL", "DISTRO_BUILD_MODE",
+}
+source = Path(sys.argv[1]).read_text(encoding="utf-8")
+
+def replace(match):
+    key = match[1]
+    if key not in allowed or key not in os.environ:
+        raise SystemExit(f"{sys.argv[1]}: valor ausente para {match[0]}")
+    return os.environ[key]
+
+sys.stdout.write(re.sub(r"@(DISTRO_[A-Z0-9_]+|ARCHINSTALL_VERSION|ARCHISO_VERSION)@", replace, source))
+PY

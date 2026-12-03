@@ -1,0 +1,17 @@
+pkgname=@DISTRO_ID@ctl
+pkgver=@DISTRO_VERSION@
+pkgrel=@DISTRO_CTL_PKGREL@
+pkgdesc='Diagnóstico somente leitura da distribuição @DISTRO_NAME@'
+arch=('@DISTRO_ARCH@')
+depends=('glibc' 'libgcc')
+makedepends=('cargo')
+options=('!debug' '!lto')
+
+build() {
+    DISTRO_ID=@DISTRO_ID@ DISTRO_REPO=@DISTRO_REPO@ CARGO_TARGET_DIR="$srcdir/target" \
+        cargo build --release --locked --offline --manifest-path "$startdir/doctor/Cargo.toml"
+}
+
+package() {
+    install -Dm755 "$srcdir/target/release/distroctl" "$pkgdir/usr/bin/@DISTRO_ID@ctl"
+}

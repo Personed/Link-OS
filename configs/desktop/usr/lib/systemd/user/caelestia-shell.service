@@ -1,0 +1,14 @@
+[Unit]
+Description=Caelestia Shell
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=XDG_CURRENT_DESKTOP=Hyprland
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+ExecStart=/usr/lib/@DISTRO_ID@/start-caelestia
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=graphical-session.target

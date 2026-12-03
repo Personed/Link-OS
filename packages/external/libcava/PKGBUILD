@@ -1,0 +1,24 @@
+# Adapted from AUR libcava at 39403443c8208f5d9adaaed7c8347c439efe52cf.
+pkgname=libcava
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Cava spectrum analysis as a shared library'
+arch=(x86_64)
+url='https://github.com/LukashonakV/cava'
+license=('MIT')
+depends=(glibc fftw iniparser)
+makedepends=(meson ninja)
+options=(!lto)
+source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/LukashonakV/cava/tar.gz/refs/tags/$pkgver")
+sha256sums=('437df0a29e52e555357a06238f4c5cbe6d51b5dd4225700cb7adbb19d8bb9474')
+
+build() {
+    meson setup build "cava-$pkgver" --prefix=/usr --libdir=lib \
+        --auto-features=disabled -Dbuild_target=lib -Dcava_font=false
+    meson compile -C build
+}
+
+package() {
+    meson install -C build --destdir "$pkgdir"
+    install -Dm644 "cava-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

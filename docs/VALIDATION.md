@@ -1,0 +1,34 @@
+# Validação
+
+Verificações executadas em 3 de dezembro de 2026. O checkout começou sem commits ou arquivos do projeto. O host é Debian 13 x86_64, com kernel `6.18.64`. Os testes de pacman usaram um contêiner Arch oficial e descartável. Os discos e o boot do host permaneceram fora dos testes.
+
+## Nível 1 · Local
+
+| Verificação | Resultado observado |
+| --- | --- |
+| `scripts/check` | Sintaxe e configuração verificadas. Rust 1.100.1, formatação e Clippy aprovados, 7 testes aprovados e build de release offline concluído. |
+| `distroctl doctor --json` no Debian e no Arch descartável | JSON no esquema 1 com 18 checagens. O contêiner permitiu exercitar a ausência de sessão gráfica e de componentes do boot, classificados conforme o contexto. A CLI inválida retornou 2. |
+| `scripts/build-packages --own-only` | O makepkg gerou os oito pacotes próprios na imagem `archlinux:base-devel`, digest `sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3`, com pacman 7.1.0.r9.g54d9411-4. As dependências de runtime do metapacote de desktop continuam sujeitas ao build completo. |
+| `makepkg --verifysource` para as seis receitas externas | Todos os hashes SHA-256 conferiram em Arch. `makepkg --clean` produziu `ttf-rubik-vf 2.3.0-3`. A compilação das outras cinco receitas com dependências oficiais ficou pendente. |
+| `scripts/build-repo` e pacman por HTTP local | Bancos `.db` e `.files` e os oito pacotes foram assinados com uma chave temporária de desenvolvimento. O pacman recusou a chave desconhecida. Após importar a chave, instalou `distroctl 0.1.0-1`, `distro-keyring` e `distro-repo`. `pacman-key --populate distro` também aceitou o keyring instalado em uma base de confiança nova. |
+| `pacman -Syyu` no contêiner Arch | Após incrementar só `DISTRO_CTL_PKGREL` na cópia de teste e gerar novamente o repositório, o pacman baixou, verificou e atualizou para `distroctl 0.1.0-2`. A transação usou o endpoint HTTP local configurado pelo pacote instalado `distro-repo`. A base Arch do contêiner ficou na versão da imagem usada no teste. |
+| `scripts/build-iso --profile-only work/local-validation/initial/x86_64` | Verificou as assinaturas do repositório e materializou o releng do archiso 92 com entradas UEFI para linux-zen. A assinatura OpenPGP da tag upstream e a igualdade do conteúdo com o tarball fixado também foram verificadas. Um pacote alterado foi rejeitado. Em contêiner Arch, a configuração gerada do live leu os oito pacotes do repositório embarcado, `systemd-sysusers` criou o grupo live e `visudo` aceitou a regra do instalador. |
+| Archinstall 4.5 `guided --dry-run --offline` | Exercitou o parser e a serialização reais com setores de 512 e 4096 bytes em CPython 3.14.10 e Pyparted. As sondagens de disco e UEFI foram simuladas. A configuração normalizada correspondeu ao layout e a etapa de escrita em disco esteve protegida por uma asserção. |
+| `systemd-analyze verify` no Arch e Lua com API simulada | As unidades de sessão e de swap passaram na análise estática. O Lua foi exercitado com mapas de teclado us, br-abnt2, fr e desconhecido. A ativação gráfica e o swap real requerem boot. |
+| `actionlint -color=false` e ShellCheck | Workflows aprovados pela análise. O fluxo de release verificou arquivos assinados com GnuPG e uma imagem sintética com catálogo UEFI do xorriso. Com S3/HTTPS simulados, rejeitou metadados adulterados, bloqueou versão regressiva e restaurou aliases após uma falha parcial. |
+
+Os artefatos de teste estão em `work/local-validation/`. `initial/x86_64/` e `updated/x86_64/` contêm os pacotes e bancos assinados das duas versões testadas. `external/` contém o pacote Rubik. `update.log`, `external-sources.log` e `doctor-arch.json` registram os resultados. O perfil UEFI da rodada final está em `work/iso/build.4PLctgfA/desktop/`. Esses arquivos são gerados de desenvolvimento e estão fora do controle de versão.
+
+## Nível 2 · VM
+
+Pendente. No contêiner Arch, `pacman -Sy --noconfirm` retornou `CONNECT tunnel failed, response 403` para `fastly.mirror.pkgbuild.com` e `geo.mirror.pkgbuild.com`. A política de rede publicada impediu acrescentar esses destinos à instância. O host Debian também não disponibiliza `qemu-system-x86_64`, OVMF nem `/dev/kvm`. A verificação do perfil usou o repositório parcial de desenvolvimento. Nenhum `mkarchiso` completo produziu uma ISO.
+
+Em um builder Arch com os espelhos disponíveis, execute `scripts/build-packages`, `scripts/build-repo` e `scripts/build-iso`. Use [INSTALL.md](INSTALL.md) para iniciar a mídia em UEFI, instalar em um disco virtual vazio e reiniciar. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado.
+
+## Nível 3 · Hardware
+
+Pendente. A validação deve incluir GPU, suspensão e retomada, monitores, escalas, periféricos e consumo. O perfil EAC, a cadeia de Secure Boot reconhecida e a execução do Fortnite têm aceite próprio em hardware. [EAC.md](EAC.md)
+
+## Publicação
+
+As proteções, a assinatura e a inspeção de artefatos foram exercitadas localmente. Os jobs de produção dependem do runner Arch, do endpoint HTTPS, do armazenamento e das credenciais descritos em [RELEASE.md](RELEASE.md). A validação com esses serviços, a tag pública e a release permanecem pendentes.

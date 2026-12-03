@@ -1,0 +1,17 @@
+# Adapted from AUR ttf-rubik-vf at df5b264003f0d39ba75f42970074ff2465ed527c.
+pkgname=ttf-rubik-vf
+pkgver=2.3.0
+pkgrel=3
+_commit=e337a5f69a9bea30e58d05bd40184d79cc099628
+pkgdesc='Rubik sans serif variable font family'
+arch=(any)
+url='https://github.com/googlefonts/rubik'
+license=('OFL-1.1')
+source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/googlefonts/rubik/tar.gz/$_commit")
+sha256sums=('084747d015f017e784d5e9673c1f6479ab36100e3fead20573fef3623e438334')
+
+package() {
+    cd "rubik-$_commit"
+    install -Dm644 -t "$pkgdir/usr/share/fonts/TTF" fonts/variable/*.ttf
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" OFL.txt AUTHORS.txt CONTRIBUTORS.txt
+}

@@ -1,0 +1,5 @@
+[Default Applications]
+inode/directory=com.system76.CosmicFiles.desktop;
+text/plain=com.system76.CosmicEdit.desktop;
+text/markdown=com.system76.CosmicEdit.desktop;
+application/json=com.system76.CosmicEdit.desktop;

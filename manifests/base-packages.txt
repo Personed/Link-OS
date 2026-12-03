@@ -1,0 +1,5 @@
+base
+btrfs-progs
+linux-firmware
+networkmanager
+sudo

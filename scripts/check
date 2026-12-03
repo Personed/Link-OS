@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+cd -- "$ROOT"
+need bash git python3 cargo
+temporary=$(mktemp -d)
+trap 'rm -rf -- "$temporary"' EXIT
+
+while IFS= read -r -d '' path; do
+    [[ -f $path && ! -L $path ]] || continue
+    case $path in
+        *.sh|*/PKGBUILD|project.conf|archiso/desktop/upstream.conf) bash -n "$path" ;;
+        *.in)
+            case $path in
+                *.PKGBUILD.in) bash -n "$path" ;;
+                *.py.in)
+                    scripts/render-config "$path" > "$temporary/installer.py"
+                    python3 -m py_compile "$temporary/installer.py"
+                    ;;
+                *.json.in) scripts/render-config "$path" | python3 -m json.tool >/dev/null ;;
+                *)
+                    IFS= read -r first_line < "$path" || continue
+                    if [[ $first_line == '#!'*bash* ]]; then
+                        scripts/render-config "$path" | bash -n
+                    fi
+                    ;;
+            esac
+            ;;
+        scripts/*|archiso/desktop/*|configs/*)
+            IFS= read -r first_line < "$path" || continue
+            if [[ $first_line == '#!'*bash* ]]; then
+                bash -n "$path"
+            elif [[ $first_line == '#!'*python* ]] || [[ $path == *.py ]]; then
+                PYTHONPYCACHEPREFIX="$temporary/pycache" python3 -m py_compile "$path"
+            fi
+            ;;
+    esac
+done < <(git ls-files -co --exclude-standard -z)
+
+python3 - <<'PY'
+import json
+from pathlib import Path
+import tomllib
+
+for config in Path("configs").rglob("*.toml"):
+    tomllib.loads(config.read_text(encoding="utf-8"))
+for config in Path("configs").rglob("*.json"):
+    json.loads(config.read_text(encoding="utf-8"))
+
+external = Path("manifests/external-packages.txt").read_text(encoding="utf-8").splitlines()
+names = [line.strip() for line in external if line.strip() and not line.lstrip().startswith("#")]
+recipes = {path.parent.name for path in Path("packages/external").glob("*/PKGBUILD")}
+assert len(names) == len(set(names)) and set(names) == recipes, "Manifesto externo e receitas divergentes"
+PY
+
+if [[ -d installer/tests ]]; then
+    PYTHONPYCACHEPREFIX="$temporary/pycache" python3 -m unittest discover -s installer/tests
+fi
+manifest=crates/distroctl/Cargo.toml
+cargo fmt --manifest-path "$manifest" -- --check
+cargo clippy --manifest-path "$manifest" --locked --offline --all-targets -- -D warnings
+cargo test --manifest-path "$manifest" --locked --offline
+cargo build --manifest-path "$manifest" --locked --offline --release

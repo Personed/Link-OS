@@ -1,0 +1,260 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pacman-production
+  cancel-in-progress: false
+
+env:
+  DISTRO_REPO_URL: ${{ vars.DISTRO_REPO_URL }}
+  DISTRO_SIGNING_FINGERPRINT: ${{ vars.DISTRO_SIGNING_FINGERPRINT }}
+  DISTRO_SIGNING_KEY_PUBLIC_ASC: ${{ vars.DISTRO_SIGNING_KEY_PUBLIC_ASC }}
+  DISTRO_REPO_BUCKET: ${{ vars.DISTRO_REPO_BUCKET }}
+  DISTRO_REPO_PREFIX: ${{ vars.DISTRO_REPO_PREFIX }}
+  DISTRO_AWS_ROLE_ARN: ${{ vars.DISTRO_AWS_ROLE_ARN }}
+  DISTRO_AWS_REGION: ${{ vars.DISTRO_AWS_REGION }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validar tag e parâmetros de produção
+        run: |
+          source ./project.conf
+          if [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" != "v$DISTRO_VERSION" ||
+                ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Execute a release em uma tag existente vX.Y.Z que corresponda a DISTRO_VERSION.' >&2
+            exit 1
+          fi
+          for setting in DISTRO_REPO_URL DISTRO_SIGNING_FINGERPRINT DISTRO_SIGNING_KEY_PUBLIC_ASC \
+              DISTRO_REPO_BUCKET DISTRO_REPO_PREFIX DISTRO_AWS_ROLE_ARN DISTRO_AWS_REGION; do
+            if [[ -z "${!setting}" ]]; then
+              echo "Variável de produção ausente: $setting." >&2
+              exit 1
+            fi
+          done
+          if [[ "$DISTRO_REPO_URL" != https://* || "$DISTRO_REPO_URL" == */ ]]; then
+            echo 'DISTRO_REPO_URL precisa ser a URL HTTPS do diretório x86_64, sem barra final.' >&2
+            exit 1
+          fi
+          if [[ ! "$DISTRO_SIGNING_FINGERPRINT" =~ ^[0-9A-F]{40}$ ]]; then
+            echo 'DISTRO_SIGNING_FINGERPRINT precisa ser o fingerprint primário OpenPGP de 40 dígitos hexadecimais maiúsculos.' >&2
+            exit 1
+          fi
+      - name: Validar fontes e ferramenta Rust
+        run: scripts/check
+
+  packages:
+    needs: check
+    runs-on: [self-hosted, Linux, X64, archlinux, distro-build]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Construir pacotes no ambiente Arch descartável
+        run: |
+          source ./project.conf
+          mkdir -p work/artifacts
+          export DISTRO_SIGNING_PUBLIC_KEY="$PWD/work/artifacts/$DISTRO_ID-signing.asc"
+          printf '%s\n' "$DISTRO_SIGNING_KEY_PUBLIC_ASC" >"$DISTRO_SIGNING_PUBLIC_KEY"
+          scripts/build-packages --mode production
+          scripts/release-repo --repo-url "$DISTRO_REPO_URL" --key-file "$DISTRO_ID-signing.asc" \
+            reuse work/packages
+          pacman -Q base-devel pacman archlinux-keyring rust > work/packages/package-build-tools.txt
+          tar -C work -cf work/artifacts/packages.tar packages
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-packages
+          path: work/artifacts/packages.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  signed-repo:
+    needs: packages
+    runs-on: [self-hosted, Linux, X64, archlinux, distro-build]
+    environment: release-signing
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-packages
+          path: work/artifacts
+      - name: Assinar pacotes e banco pacman
+        env:
+          DISTRO_SIGNING_KEY_B64: ${{ secrets.DISTRO_SIGNING_KEY_B64 }}
+        run: |
+          : "${DISTRO_SIGNING_KEY_B64:?Secret de produção DISTRO_SIGNING_KEY_B64 ausente}"
+          export GNUPGHOME
+          GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --homedir "$GNUPGHOME" --kill all; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s' "$DISTRO_SIGNING_KEY_B64" | base64 --decode | gpg --batch --import
+          unset DISTRO_SIGNING_KEY_B64
+          tar -C work -xf work/artifacts/packages.tar
+          scripts/build-repo --mode production
+          cp work/packages/{source-info.json,reused-packages.txt,package-build-tools.txt} work/repo/
+          tar -C work -cf work/artifacts/signed-repo.tar repo
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-repo
+          path: work/artifacts/signed-repo.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  iso:
+    needs: signed-repo
+    runs-on: [self-hosted, Linux, X64, archlinux, distro-build]
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-repo
+          path: work/artifacts
+      - name: Construir ISO UEFI e registrar ferramentas
+        run: |
+          source ./project.conf
+          tar -C work -xf work/artifacts/signed-repo.tar
+          mkdir -p work/iso-artifacts
+          sudo scripts/build-iso "work/repo/$DISTRO_ARCH" work/iso-artifacts
+          cat archiso/desktop/upstream.conf > work/iso-artifacts/iso-build-tools.txt
+          pacman -Q pacman archlinux-keyring arch-install-scripts dosfstools libisoburn \
+            squashfs-tools mtools libarchive util-linux >> work/iso-artifacts/iso-build-tools.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: iso-build
+          path: work/iso-artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release-bundle:
+    needs: iso
+    runs-on: ubuntu-24.04
+    environment: release-signing
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-repo
+          path: work/artifacts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: iso-build
+          path: work/iso
+      - name: Instalar verificador do catálogo UEFI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xorriso
+      - name: Verificar ISO e repositório e assinar artefatos
+        env:
+          DISTRO_SIGNING_KEY_B64: ${{ secrets.DISTRO_SIGNING_KEY_B64 }}
+        run: |
+          : "${DISTRO_SIGNING_KEY_B64:?Secret de produção DISTRO_SIGNING_KEY_B64 ausente}"
+          export GNUPGHOME
+          GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --homedir "$GNUPGHOME" --kill all; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s' "$DISTRO_SIGNING_KEY_B64" | base64 --decode | gpg --batch --import
+          unset DISTRO_SIGNING_KEY_B64
+          source ./project.conf
+          tar -C work -xf work/artifacts/signed-repo.tar
+          scripts/prepare-release --key-file "$DISTRO_ID-signing.asc" prepare \
+            --iso work/iso --repo "work/repo/$DISTRO_ARCH" --output work/release \
+            --repo-name "$DISTRO_REPO" --repo-url "$DISTRO_REPO_URL" --tag "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-bundle
+          path: work/release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Aplicar limite de assets do GitHub
+        run: |
+          for asset in work/release/*; do
+            [[ "${asset##*/}" == pacman-repo.tar ]] && continue
+            if (( $(stat -c %s -- "$asset") >= 2147483648 )); then
+              echo "Asset acima do limite do GitHub: $asset. Use a origem HTTPS externa indicada em docs/RELEASE.md." >&2
+              exit 1
+            fi
+          done
+
+  publish-repo:
+    needs: release-bundle
+    runs-on: ubuntu-24.04
+    environment: pacman-production
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle
+          path: work/release
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+        with:
+          aws-region: ${{ vars.DISTRO_AWS_REGION }}
+          role-to-assume: ${{ vars.DISTRO_AWS_ROLE_ARN }}
+      - name: Publicar e verificar endpoint pacman
+        run: |
+          source ./project.conf
+          scripts/release-repo --repo-url "$DISTRO_REPO_URL" --key-file "$DISTRO_ID-signing.asc" \
+            publish work/release --repo-name "$DISTRO_REPO" \
+            --bucket "$DISTRO_REPO_BUCKET" --prefix "$DISTRO_REPO_PREFIX"
+
+  publish-release:
+    needs: publish-repo
+    runs-on: ubuntu-24.04
+    environment: github-release
+    permissions:
+      contents: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-bundle
+          path: work/release
+      - name: Verificar e publicar assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source ./project.conf
+          scripts/prepare-release --key-file "$DISTRO_ID-signing.asc" verify work/release
+          shopt -s nullglob
+          images=(work/release/*.iso)
+          iso="${images[0]}"
+          gh release create "$GITHUB_REF_NAME" "$iso" "$iso.sig" \
+            work/release/{packages.txt,sources.json,build-info.json,release-notes.md,SHA256SUMS,SHA256SUMS.sig} \
+            "work/release/$DISTRO_ID-signing.asc" \
+            --verify-tag --notes-file work/release/release-notes.md

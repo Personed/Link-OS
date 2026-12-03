@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config=/etc/greetd/@DISTRO_ID@.toml
+if [[ ! -e "$config" ]]; then
+    config=/usr/lib/@DISTRO_ID@/greetd.toml
+fi
+exec /usr/bin/greetd --config "$config"

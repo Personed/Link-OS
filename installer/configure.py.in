@@ -1,0 +1,399 @@
+"""Install the distribution from its live image on an empty VM disk."""
+
+import argparse
+import fcntl
+import getpass
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from uuid import uuid4
+
+
+DISTRO = "@DISTRO_ID@"
+REPO = "@DISTRO_REPO@"
+KERNEL = "@DISTRO_KERNEL@"
+ARCHINSTALL_VERSION = "@ARCHINSTALL_VERSION@"
+SUPPORT = Path(__file__).resolve().parent
+LIVE_MARKER = Path(f"/etc/{DISTRO}/live")
+LIVE_REPO = Path(f"/usr/share/{DISTRO}/live-repo")
+PACMAN_CONF = Path("/etc/pacman.conf")
+PACMAN_INCLUDE = f"/etc/pacman.d/{DISTRO}-repo.conf"
+MIB = 1024 * 1024
+MIN_DISK_BYTES = 24 * 1024 * MIB
+COMPRESSION = "compress=zstd:1"
+
+
+def run(*command, capture=False):
+    return subprocess.run(command, check=True, text=True, capture_output=capture).stdout
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_json(path, data):
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as stream:
+        json.dump(data, stream, indent=2)
+        stream.write("\n")
+
+
+def get_disks():
+    rows = json.loads(run(
+        "lsblk", "--bytes", "--json", "--paths", "--tree", "--output",
+        "NAME,TYPE,SIZE,RO,RM,MODEL,SERIAL,MAJ:MIN,LOG-SEC,MOUNTPOINTS",
+        capture=True,
+    ))["blockdevices"]
+    return {row["name"]: row for row in rows if row["type"] == "disk"}
+
+
+def validate_disk(disk):
+    name = disk["name"]
+    if disk["ro"] or disk["rm"] or disk.get("children") or any(disk["mountpoints"] or []):
+        raise ValueError(f"Disco ocupado, particionado, removível ou somente leitura: {name}")
+    if disk["size"] < MIN_DISK_BYTES or disk["log-sec"] not in (512, 4096):
+        raise ValueError(f"O disco deve ter pelo menos 24 GiB e setores de 512 ou 4096 bytes: {name}")
+    device = Path(name)
+    if not stat.S_ISBLK(device.stat().st_mode):
+        raise ValueError(f"O caminho não identifica um dispositivo de bloco: {name}")
+    if any((Path("/sys/class/block") / device.resolve().name / "holders").iterdir()):
+        raise ValueError(f"O disco está em uso por outro dispositivo: {name}")
+    if run("wipefs", "--no-act", "--noheadings", "--output", "TYPE", name, capture=True).strip():
+        raise ValueError(f"O disco contém uma assinatura reconhecida: {name}")
+
+
+def input_default(label, default):
+    return input(f"{label} [{default}] ").strip() or default
+
+
+def choose_disk():
+    disks = get_disks()
+    if not disks:
+        raise ValueError("Nenhum disco inteiro detectado.")
+    for name, disk in disks.items():
+        print(f"{name}  {disk['size'] / 1024**3:.1f} GiB  {disk['model'] or ''}  {disk['serial'] or ''}")
+    path = input("Caminho completo do disco virtual vazio: ").strip()
+    if path not in disks:
+        raise ValueError(f"Selecione um disco inteiro listado: {path}")
+    disk = disks[path]
+    validate_disk(disk)
+    return disk
+
+
+def choose_settings(config):
+    hostname = input_default("Nome da máquina", DISTRO)
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", hostname):
+        raise ValueError("Nome de máquina inválido.")
+    username = input("Nome do usuário administrador: ").strip()
+    if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,30}", username):
+        raise ValueError("Escolha um nome de usuário comum com letras minúsculas, números, hífen ou sublinhado.")
+    if username in {account.pw_name for account in pwd.getpwall()}:
+        raise ValueError("Escolha um nome diferente das contas existentes na mídia live.")
+    locale_config = config["locale_config"]
+    locale = input_default("Locale", locale_config["sys_lang"])
+    locale_entries = [line.lstrip("# ").split() for line in Path("/etc/locale.gen").read_text().splitlines()]
+    if not re.fullmatch(r"[A-Za-z0-9_]+\.UTF-8", locale) or [locale, "UTF-8"] not in locale_entries:
+        raise ValueError("Escolha um locale UTF-8 listado em /etc/locale.gen.")
+    keymap = input_default("Mapa de teclado do console", locale_config["kb_layout"])
+    if keymap not in run("localectl", "list-keymaps", capture=True).splitlines():
+        raise ValueError(f"Mapa de teclado desconhecido: {keymap}")
+    timezone = input_default("Fuso do sistema", config["timezone"])
+    zoneinfo = Path("/usr/share/zoneinfo")
+    if not re.fullmatch(r"[A-Za-z0-9_+-]+(?:/[A-Za-z0-9_+-]+)*", timezone) or not (zoneinfo / timezone).is_file():
+        raise ValueError(f"Fuso horário desconhecido: {timezone}")
+
+    config["hostname"] = hostname
+    config["timezone"] = timezone
+    locale_config.update(kb_layout=keymap, sys_lang=locale)
+    return username
+
+
+def partition_layout(disk):
+    sector_size = {"unit": "B", "value": disk["log-sec"]}
+
+    def size(value):
+        return {"sector_size": sector_size, "unit": "MiB", "value": value}
+
+    def partition(fs_type, mountpoint, start, length, *, flags=(), options=(), subvolumes=()):
+        return {
+            "obj_id": str(uuid4()), "status": "create", "type": "primary",
+            "start": size(start), "size": size(length), "fs_type": fs_type,
+            "mountpoint": mountpoint, "mount_options": list(options), "flags": list(flags),
+            "btrfs": [{"name": name, "mountpoint": path} for name, path in subvolumes],
+            "dev_path": None,
+        }
+
+    esp_size = 1024
+    root_start = esp_size + 1
+    root_length = disk["size"] // MIB - root_start - 1
+    return {
+        "config_type": "default_layout",
+        "device_modifications": [{
+            "device": disk["name"], "wipe": True,
+            "partitions": [
+                partition("fat32", "/boot", 1, esp_size, flags=("boot", "esp")),
+                partition("btrfs", None, root_start, root_length, options=(COMPRESSION,),
+                          subvolumes=(("@", "/"), ("@home", "/home"))),
+            ],
+        }],
+    }
+
+
+def credentials(username):
+    from archinstall.lib.crypt import crypt_yescrypt
+
+    password = getpass.getpass("Senha do usuário: ")
+    if not password or password != getpass.getpass("Confirme a senha: "):
+        raise ValueError("As senhas precisam coincidir e ter pelo menos um caractere.")
+    return {"users": [{"username": username, "enc_password": crypt_yescrypt(password), "sudo": True}]}
+
+
+def wait_for_live_time_sync():
+    run("timedatectl", "set-ntp", "true")
+    print("Verificando sincronização do relógio da mídia live…", flush=True)
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        state = run("timedatectl", "show", "--property=NTPSynchronized", "--value", capture=True)
+        if state.strip() == "yes":
+            return
+        time.sleep(1)
+    raise ValueError("O relógio da VM não sincronizou. Verifique a rede e `timedatectl status`.")
+
+
+def check_translated_layout(config, actual):
+    wanted = config["disk_config"]
+    got = actual.get("disk_config", {})
+    if wanted != got:
+        raise ValueError("O Archinstall normalizou a configuração de disco de forma inesperada.")
+
+
+def boot_options(text):
+    lines = text.splitlines(keepends=True)
+    found_options = False
+    for index, line in enumerate(lines):
+        if not line.startswith("options "):
+            continue
+        options = line.split()[1:]
+        root_flags = next((i for i, value in enumerate(options) if value.startswith("rootflags=")), None)
+        if root_flags is None or options[root_flags].split(",", 1)[0] != "rootflags=subvol=@":
+            raise ValueError("A entrada de boot não referencia o subvolume raiz esperado.")
+        options[root_flags] = f"rootflags=subvol=@,{COMPRESSION}"
+        options = [value for value in options if not value.startswith("zswap.enabled=")]
+        lines[index] = f"options {' '.join(options)} zswap.enabled=0\n"
+        found_options = True
+    if not found_options:
+        raise ValueError("Entrada do systemd-boot sem opções do kernel.")
+    return "".join(lines)
+
+
+def mount_source(target):
+    source = run("findmnt", "--noheadings", "--raw", "--output", "SOURCE", "--mountpoint", target, capture=True)
+    return source.strip().split("[", 1)[0]
+
+
+def verify_target(target, disk, username):
+    for mountpoint in (target, target / "boot", target / "home"):
+        source = mount_source(mountpoint)
+        parent = run("lsblk", "--nodeps", "--noheadings", "--paths", "--output", "PKNAME", source, capture=True).strip()
+        if parent != disk["name"]:
+            raise ValueError(f"O mountpoint {mountpoint} não pertence ao disco selecionado.")
+    btrfs_mounts = {"/": "@", "/home": "@home"}
+    for line in (target / "etc/fstab").read_text().splitlines():
+        fields = line.split()
+        if len(fields) >= 4 and not fields[0].startswith("#") and fields[1] in btrfs_mounts:
+            mount = fields[1]
+            options = fields[3].split(",")
+            subvolume = btrfs_mounts[mount]
+            expected = {f"subvol={subvolume}", f"subvol=/{subvolume}"}
+            if fields[2] != "btrfs" or COMPRESSION not in options or expected.isdisjoint(options):
+                raise ValueError(f"fstab sem Btrfs com {COMPRESSION} e subvolume {subvolume} em {mount}.")
+            del btrfs_mounts[mount]
+    if btrfs_mounts:
+        raise ValueError(f"Entradas Btrfs ausentes no fstab: {', '.join(btrfs_mounts)}")
+
+    passwd = (target / "etc/shadow").read_text().splitlines()
+    if not any(line.startswith(f"{username}:$y$") for line in passwd):
+        raise ValueError("O Archinstall não configurou a senha esperada do usuário.")
+    run("systemctl", f"--root={target}", "is-enabled", "NetworkManager.service")
+    if not (target / f"boot/vmlinuz-{KERNEL}").is_file() or not (target / f"boot/initramfs-{KERNEL}.img").is_file():
+        raise ValueError(f"O kernel {KERNEL} ou seu initramfs está ausente da ESP.")
+    if not (target / "boot/EFI/BOOT/BOOTX64.EFI").is_file():
+        raise ValueError("A ESP está sem o carregador UEFI de fallback.")
+    entries = list((target / "boot/loader/entries").glob(f"*_{KERNEL}.conf"))
+    if not entries:
+        raise ValueError(f"Entrada do systemd-boot ausente para {KERNEL}.")
+    for entry in entries:
+        entry.write_text(boot_options(entry.read_text()), encoding="utf-8")
+
+
+def install_distribution(target, official_conf):
+    # Import the public key from the ISO into the new system, alongside its Arch keys.
+    run("pacman-key", "--gpgdir", target / "etc/pacman.d/gnupg", "--populate", DISTRO)
+    target_cache = target / "var/cache"
+    staging = Path(tempfile.mkdtemp(prefix=f"{DISTRO}-repo.", dir=target_cache))
+    staging.chmod(0o755)  # pacman's download user must traverse to the read-only repository.
+    mountpoint = staging / "repo"
+    mountpoint.mkdir()
+    repo_config = staging / "pacman.conf"
+    mounted = False
+    try:
+        run("mount", "--bind", LIVE_REPO, mountpoint)
+        mounted = True
+        run("mount", "-o", "remount,bind,ro", mountpoint)
+        visible = Path("/") / staging.relative_to(target)
+        repo_config.write_text(official_conf.read_text() + (
+            f"\n[{REPO}]\nSigLevel = Required TrustedOnly\nServer = file://{visible / 'repo'}\n"
+        ))
+        repo_config.chmod(0o644)
+        run("arch-chroot", target, "pacman", "--config", visible / repo_config.name,
+            "-Syu", "--needed", "--noconfirm", f"{DISTRO}-base", f"{DISTRO}-desktop")
+    finally:
+        repo_config.unlink(missing_ok=True)
+        if mounted:
+            run("umount", mountpoint)
+        mountpoint.rmdir()
+        staging.rmdir()
+
+    if not (target / PACMAN_INCLUDE.lstrip("/")).is_file():
+        raise ValueError(f"O pacote do repositório não instalou {PACMAN_INCLUDE}.")
+    target_conf = target / PACMAN_CONF.relative_to("/")
+    include_line = f"Include = {PACMAN_INCLUDE}"
+    content = target_conf.read_text()
+    if include_line not in content.splitlines():
+        target_conf.write_text(f"{content.rstrip()}\n\n{include_line}\n")
+    repositories = run("arch-chroot", target, "pacman-conf", "--repo-list", capture=True).splitlines()
+    if REPO not in repositories:
+        raise ValueError(f"O pacman do sistema instalado não reconheceu o repositório {REPO}.")
+    run("systemctl", f"--root={target}", "enable", "greetd.service")
+    run("systemctl", f"--root={target}", "set-default", "graphical.target")
+
+
+def setup(config, disk, username, dry_run, work):
+    official_conf = SUPPORT / "pacman-official.conf"
+    config_path = work / "user_configuration.json"
+    creds_path = work / "user_credentials.json"
+    write_json(config_path, config)
+    # Redirect Archinstall's saved configuration into this invocation's private workspace.
+    logs = work / "logs"
+    logs.mkdir()
+    logdir = Path("/var/log/archinstall")
+    logdir.mkdir(exist_ok=True)
+    run("mount", "--bind", logs, logdir)
+    target = Path(f"/mnt/{DISTRO}-install")
+    target_created = False
+    pacman_bound = False
+    succeeded = False
+    try:
+        arguments = ["archinstall", "--config", config_path, "--silent", "--skip-version-check", "--skip-wifi-check"]
+        run(*arguments, "--dry-run", "--offline")
+        check_translated_layout(config, read_json(logs / config_path.name))
+        if dry_run:
+            print("O Archinstall aceitou a configuração de disco. Nenhum disco foi modificado.")
+            succeeded = True
+            return
+
+        if get_disks().get(disk["name"]) != disk:
+            raise ValueError("A identificação do disco selecionado foi alterada.")
+        validate_disk(disk)
+        wait_for_live_time_sync()
+        target.mkdir()
+        target_created = True
+        run("mount", "--bind", official_conf, PACMAN_CONF)
+        pacman_bound = True
+        # Check the actual mirrors before the first disk write, using a separate sync database.
+        db = work / "db"
+        db.mkdir(mode=0o755)
+        # Allow pacman's dedicated download user to traverse to the disposable database.
+        work.chmod(0o711)
+        try:
+            run("pacman", "--dbpath", db, "-Sy")
+        finally:
+            work.chmod(0o700)
+        write_json(creds_path, credentials(username))
+        if get_disks().get(disk["name"]) != disk:
+            raise ValueError("A identificação do disco selecionado foi alterada.")
+        validate_disk(disk)
+        run(*arguments, "--creds", creds_path, "--mountpoint", target)
+        creds_path.unlink()
+        verify_target(target, disk, username)
+        install_distribution(target, official_conf)
+        verify_target(target, disk, username)
+        run("sync")
+        succeeded = True
+    finally:
+        creds_path.unlink(missing_ok=True)
+        if (logs / "install.log").is_file():
+            # Restore the actual live log directory before preserving diagnostics on error.
+            log_text = (logs / "install.log").read_text(errors="replace")
+        else:
+            log_text = None
+        try:
+            if target_created:
+                if subprocess.run(["mountpoint", "--quiet", target], check=False).returncode == 0:
+                    run("umount", "--recursive", target)
+                target.rmdir()
+        finally:
+            try:
+                if pacman_bound:
+                    run("umount", PACMAN_CONF)
+            finally:
+                run("umount", logdir)
+                if not succeeded and log_text is not None:
+                    log_path = logdir / "install.log"
+                    log_path.write_text(log_text)
+                    print(f"Log do Archinstall em {log_path}", file=sys.stderr)
+    print("Instalação concluída. Ejete a ISO e reinicie a VM pelo disco instalado.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=f"Instalador {DISTRO} para disco virtual vazio")
+    parser.add_argument("--dry-run", action="store_true", help="Confere o perfil com o Archinstall sem particionar")
+    args = parser.parse_args()
+    if os.geteuid() != 0 or not sys.stdin.isatty():
+        raise ValueError("Execute via sudo em um terminal interativo da mídia live.")
+    if not LIVE_MARKER.is_file() or not Path("/sys/firmware/efi").is_dir():
+        raise ValueError("Inicialize a mídia live da distribuição no modo UEFI.")
+    if subprocess.run(["systemd-detect-virt", "--vm", "--quiet"], check=False).returncode != 0:
+        raise ValueError("O instalador MVP exige uma máquina virtual.")
+    version = run("archinstall", "--version", capture=True).strip()
+    if version.split()[-1:] != [ARCHINSTALL_VERSION]:
+        raise ValueError(f"Archinstall {ARCHINSTALL_VERSION} requerido. Saída recebida: {version}.")
+
+    database = LIVE_REPO / f"{REPO}.db"
+    run("gpgv", "--keyring", f"/usr/share/pacman/keyrings/{DISTRO}.gpg",
+        database.with_suffix(".db.sig"), database)
+    with (Path("/run") / f"{DISTRO}-install.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError("Já existe uma instalação em andamento.") from None
+        disk = choose_disk()
+        config = read_json(SUPPORT / "user_configuration.json")
+        username = choose_settings(config)
+        config["disk_config"] = partition_layout(disk)
+        if not args.dry_run:
+            confirmation = f"APAGAR {disk['name']}"
+            if input(f"A operação formata o disco virtual selecionado. Digite {confirmation}: ") != confirmation:
+                raise ValueError("Instalação cancelada.")
+        work = Path(tempfile.mkdtemp(prefix=f"{DISTRO}-installer.", dir="/run"))
+        try:
+            setup(config, disk, username, args.dry_run, work)
+        finally:
+            # The host log directory may stay bound if unmount fails. Preserve its data in that case.
+            if subprocess.run(["mountpoint", "--quiet", "/var/log/archinstall"], check=False).returncode != 0:
+                shutil.rmtree(work)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, EOFError, subprocess.CalledProcessError, KeyboardInterrupt) as exc:
+        print(f"Instalador {DISTRO}: {exc or 'interrompido'}", file=sys.stderr)
+        sys.exit(1)

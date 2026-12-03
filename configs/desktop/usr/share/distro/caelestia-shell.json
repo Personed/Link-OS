@@ -1,0 +1,31 @@
+{
+  "general": {
+    "apps": {
+      "terminal": ["alacritty", "-e"],
+      "audio": ["pavucontrol"],
+      "playback": ["mpv"],
+      "explorer": ["cosmic-files"]
+    },
+    "idle": {
+      "lockBeforeSleep": true,
+      "inhibitWhenAudio": true,
+      "timeouts": [
+        {"timeout": 300, "idleAction": "lock"},
+        {"timeout": 600, "idleAction": "dpms off", "returnAction": "dpms on"}
+      ]
+    }
+  },
+  "lock": {
+    "enableFprint": false,
+    "enableHowdy": false,
+    "hideNotifs": true
+  },
+  "services": {"visualiserBars": 32},
+  "session": {
+    "commands": {
+      "logout": ["uwsm", "stop"],
+      "hibernate": ["systemctl", "suspend"]
+    },
+    "icons": {"hibernate": "bedtime"}
+  }
+}

@@ -1,0 +1,8 @@
+[package]
+name = "distroctl"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Diagnóstico somente leitura para a distribuição"
+
+[dependencies]

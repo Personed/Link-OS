@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+umask 022
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# shellcheck source=lib/common.sh
+source "$root/scripts/lib/common.sh"
+# shellcheck source=../archiso/desktop/upstream.conf
+source "$root/archiso/desktop/upstream.conf"
+
+usage() {
+    cat <<USAGE
+Uso: $0 [--profile-only] [repositorio [saida]]
+  repositorio  padrão: work/repo/$DISTRO_ARCH
+  saida        padrão: out/ para a ISO e seu manifesto
+  --profile-only gera e verifica somente o perfil, em work/iso. Funciona sem pacman.
+  Variável opcional DISTRO_ARCHISO_ARCHIVE aponta para o tar.gz oficial verificado.
+USAGE
+}
+fail() {
+    printf 'build-iso: %s\n' "$*" >&2
+    exit 1
+}
+
+profile_only=false
+case ${1-} in
+    -h|--help) usage; exit 0 ;;
+    --profile-only) profile_only=true; shift ;;
+    -*) usage >&2; exit 2 ;;
+esac
+if (( $# > 2 )); then
+    usage >&2
+    exit 2
+fi
+repo=$(realpath -m -- "${1:-$root/work/repo/$DISTRO_ARCH}")
+output=$(realpath -m -- "${2:-$root/out}")
+build_info="${repo%/*}/build.env"
+[[ "$root$repo" != *[[:space:]]* ]] || fail 'Os caminhos do projeto e repositório precisam estar sem espaços.'
+for tool in gpg curl tar sha256sum python3 openssl flock; do
+    command -v "$tool" >/dev/null || fail "Ferramenta necessária ausente: $tool."
+done
+if [[ "$repo" == "$root/work/repo/$DISTRO_ARCH" && -e "$root/work/.repo.lock" ]]; then
+    exec 9< "$root/work/.repo.lock"
+    flock -s 9
+fi
+[[ -d "$repo" && -r "$build_info" ]] || fail "Gere primeiro o repositório assinado em $repo e $build_info."
+fingerprint=$(build_value DISTRO_SIGNING_FINGERPRINT "$build_info") || fail "Fingerprint ausente em $build_info."
+check_fingerprint "$fingerprint"
+for field in DISTRO_ID DISTRO_VERSION DISTRO_ARCH DISTRO_REPO; do
+    [[ $(build_value "$field" "$build_info") == "${!field}" ]] || fail "$field diverge da configuração em $build_info."
+done
+key="$repo/$DISTRO_ID-signing.asc"
+[[ -s "$key" ]] || fail "Chave pública ausente em $key."
+
+run_arch=()
+if ! $profile_only; then
+    [[ $(uname -m) == "$DISTRO_ARCH" ]] || fail "O build exige $DISTRO_ARCH."
+    # shellcheck source=/dev/null
+    . /etc/os-release
+    [[ ${ID-} == arch ]] || fail 'Execute em um ambiente Arch Linux com pacman, arch-install-scripts, dosfstools, mtools, squashfs-tools e libisoburn.'
+    for tool in pacman pacman-conf pacman-key pacstrap gpgconf mksquashfs mkfs.fat mcopy xorriso bsdtar unshare; do
+        command -v "$tool" >/dev/null || fail "Ferramenta do build Arch ausente: $tool."
+    done
+    if (( EUID == 0 )); then
+        run_arch=(unshare --mount --propagation private --)
+    else
+        # Wrap the complete tool so pacman --sysroot and mount run in the same
+        # scoped user/mount namespaces. This also leaves the host keyring intact.
+        run_arch=(unshare --map-auto --map-root-user --setuid 0 --setgid 0 --mount --propagation private --)
+    fi
+    "${run_arch[@]}" true || fail 'Não foi possível isolar os pontos de montagem. Use Arch com user namespaces e subuid/subgid ou execute como root com CAP_SYS_ADMIN.'
+fi
+
+mkdir -p -- "$root/work/iso"
+scratch=$(mktemp -d "$root/work/iso/build.XXXXXXXX")
+verify_dir="$scratch/verify"
+gpgdir="$scratch/pacman-keyring"
+install -d -m 0700 -- "$verify_dir" "$gpgdir"
+cleanup_keys() {
+    if command -v gpgconf >/dev/null; then
+        gpgconf --homedir "$verify_dir" --kill gpg-agent || true
+        "${run_arch[@]}" gpgconf --homedir "$gpgdir" --kill gpg-agent || true
+    fi
+    rm -rf -- "$verify_dir"
+    find "$gpgdir" -mindepth 1 -delete
+}
+trap cleanup_keys EXIT
+
+# Check the approved public key and verify every signature in an isolated keyring.
+[[ $(fingerprint_of "$key" "$verify_dir") == "$fingerprint" ]] || fail 'A chave pública não corresponde ao fingerprint do build.'
+gpg --quiet --homedir "$verify_dir" --batch --import "$key"
+shopt -s nullglob
+package_files=("$repo/"*.pkg.tar.zst)
+(( ${#package_files[@]} )) || fail 'Nenhum pacote no repositório informado.'
+for item in "$repo/$DISTRO_REPO.db" "$repo/$DISTRO_REPO.files" "${package_files[@]}"; do
+    [[ -s "$item" && -s "$item.sig" ]] || fail "Artefato ou assinatura ausente: $item."
+    if ! status=$(gpg --homedir "$verify_dir" --batch --no-auto-key-retrieve --no-auto-key-import \
+        --verify "$item.sig" "$item" 2>&1); then
+        printf '%s\n' "$status" >&2
+        fail "Assinatura inválida: $item."
+    fi
+done
+printf 'Repositório verificado com %s (%s pacotes).\n' "$fingerprint" "${#package_files[@]}"
+
+archive=${DISTRO_ARCHISO_ARCHIVE:-$scratch/archiso.tar.gz}
+if [[ ! -v DISTRO_ARCHISO_ARCHIVE ]]; then
+    curl --fail --show-error --silent --location --retry 2 --max-time 90 \
+        "https://codeload.github.com/archlinux/archiso/tar.gz/$ARCHISO_SOURCE_COMMIT" --output "$archive"
+fi
+[[ -s "$archive" ]] || fail "Fonte do archiso ausente em $archive."
+archive_hash=$(sha256sum -- "$archive")
+[[ ${archive_hash%% *} == "$ARCHISO_SOURCE_SHA256" ]] || fail "SHA-256 inválido em $archive."
+install -d -- "$scratch/source"
+tar --extract --gzip --file "$archive" --directory "$scratch/source" --strip-components=1 --no-same-owner
+printf 'Archiso %s, commit %s.\n' "$ARCHISO_VERSION" "$ARCHISO_SOURCE_COMMIT"
+
+if ! $profile_only; then
+    "${run_arch[@]}" pacman-key --gpgdir "$gpgdir" --init
+    "${run_arch[@]}" pacman-key --gpgdir "$gpgdir" --populate archlinux
+    "${run_arch[@]}" pacman-key --gpgdir "$gpgdir" --add "$key"
+    "${run_arch[@]}" pacman-key --gpgdir "$gpgdir" --lsign-key "$fingerprint"
+fi
+profile="$scratch/desktop"
+"$root/archiso/desktop/prepare-profile" "$scratch/source/configs/releng" "$repo" "$gpgdir" "$profile"
+printf 'Perfil gerado em %s\n' "$profile"
+$profile_only && exit 0
+
+# Check Archinstall on the same mirror configuration before building, without a host DB sync.
+install -d -- "$scratch/sync"
+"${run_arch[@]}" pacman --config "$profile/pacman.conf" --dbpath "$scratch/sync" --logfile "$scratch/pacman.log" -Sy
+version=$(LC_ALL=C pacman --config "$profile/pacman.conf" --dbpath "$scratch/sync" -Si archinstall |
+    awk '$1 == "Version" && $2 == ":" { print $3 }')
+version_matches() {
+    local installed=${1#*:}
+    [[ ${installed%-*} == "$ARCHINSTALL_VERSION" ]]
+}
+version_matches "$version" || fail "Archinstall $version não corresponde à versão $ARCHINSTALL_VERSION fixada."
+
+"${run_arch[@]}" "$scratch/source/archiso/mkarchiso" -v -w "$scratch/work" -o "$scratch/images" "$profile"
+image="$scratch/images/$DISTRO_ID-$DISTRO_VERSION-$DISTRO_ARCH.iso"
+media="$scratch/work/iso/$DISTRO_INSTALL_DIR"
+packages="$media/pkglist.$DISTRO_ARCH.txt"
+[[ -s "$image" && -s "$packages" ]] || fail 'mkarchiso terminou sem gerar a ISO e o manifesto esperados.'
+[[ -s "$media/boot/$DISTRO_ARCH/vmlinuz-$DISTRO_KERNEL" &&
+    -s "$media/boot/$DISTRO_ARCH/initramfs-$DISTRO_KERNEL.img" ]] || fail "Kernel ou initramfs ausente na mídia para $DISTRO_ARCH."
+version=$(awk '$1 == "archinstall" { print $2 }' "$packages")
+version_matches "$version" || fail "A ISO contém Archinstall $version, esperado $ARCHINSTALL_VERSION."
+mkdir -p -- "$output"
+mv -f -- "$image" "$output/"
+install -m 0644 -- "$packages" "$output/packages.txt"
+printf 'ISO gerada em %s/%s\n' "$output" "${image##*/}"

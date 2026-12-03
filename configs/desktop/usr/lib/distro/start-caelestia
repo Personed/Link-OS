@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/caelestia"
+config="$config_dir/shell.json"
+if [[ ! -e "$config" && ! -L "$config" ]]; then
+    mkdir -p -- "$config_dir"
+    temporary="$(mktemp -- "$config_dir/.shell.json.XXXXXX")"
+    trap 'rm -f -- "$temporary"' EXIT
+    cat /usr/share/@DISTRO_ID@/caelestia-shell.json > "$temporary"
+    # An intervening application or login might have created shell.json.
+    if ! ln -T -- "$temporary" "$config" && [[ ! -e "$config" && ! -L "$config" ]]; then
+        exit 1
+    fi
+    rm -- "$temporary"
+    trap - EXIT
+fi
+
+exec /usr/bin/qs -c caelestia

@@ -1,0 +1,23 @@
+# Adapted from AUR python-materialyoucolor at 2e90b2b2b6abfba844af4a4ddf05ad89cb27052f.
+pkgname=python-materialyoucolor
+pkgver=3.0.4
+pkgrel=1
+pkgdesc='Material You color algorithms for Python'
+arch=(x86_64)
+url='https://github.com/T-Dynamos/materialyoucolor-python'
+license=('MIT')
+depends=(glibc libgcc libstdc++ python python-pillow)
+makedepends=(python-build python-installer python-setuptools python-wheel 'pybind11>=2.11.0')
+source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/T-Dynamos/materialyoucolor-python/tar.gz/refs/tags/v$pkgver")
+sha256sums=('1c7c7d4e57ac39d05f0aed767e7534e9a845b288807493915c9c478203b4bae1')
+
+build() {
+    cd "materialyoucolor-python-$pkgver"
+    python -m build --wheel --no-isolation
+}
+
+package() {
+    cd "materialyoucolor-python-$pkgver"
+    python -m installer --destdir="$pkgdir" dist/*.whl
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

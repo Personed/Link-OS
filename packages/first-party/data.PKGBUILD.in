@@ -1,0 +1,12 @@
+pkgname=@DISTRO_ID@-@PACKAGE_SUFFIX@
+pkgver=@DISTRO_VERSION@
+pkgrel=@DISTRO_PKGREL@
+pkgdesc='@PACKAGE_DESCRIPTION@'
+arch=('any')
+depends=(@PACKAGE_DEPENDS@)
+backup=(@PACKAGE_BACKUP@)
+options=('!debug')
+
+package() {
+    cp -a "$startdir/payload/." "$pkgdir/"
+}

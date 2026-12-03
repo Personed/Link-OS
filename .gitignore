@@ -1,0 +1,5 @@
+/work/
+/target/
+**/target/
+__pycache__/
+/out/

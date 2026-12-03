@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( EUID == 0 )); then
+    printf '%s\n' 'Start the desktop as a regular local user.' >&2
+    exit 1
+fi
+
+# UWSM owns the graphical-session target and activation environment.
+export HYPRLAND_NO_SD_TARGET=1
+exec /usr/bin/uwsm start -e -D Hyprland -- /usr/bin/start-hyprland \
+    -- --config "/usr/share/@DISTRO_ID@/hyprland.lua"

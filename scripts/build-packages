@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+mode=development
+own_only=false
+while (($#)); do
+    case $1 in
+        --mode) [[ $# -ge 2 ]] || die "falta o valor de --mode"; mode=$2; shift ;;
+        --own-only) own_only=true ;;
+        --help) printf '%s\n' 'scripts/build-packages [--mode development|production] [--own-only]'; exit ;;
+        *) die "argumento desconhecido: $1" ;;
+    esac
+    shift
+done
+check_mode "$mode"
+if [[ $mode == production ]]; then
+    [[ -n ${DISTRO_REPO_URL:-} ]] || die 'defina DISTRO_REPO_URL para produção'
+    [[ -r ${DISTRO_SIGNING_PUBLIC_KEY:-} ]] || die 'defina DISTRO_SIGNING_PUBLIC_KEY com a chave pública de produção'
+    check_fingerprint "${DISTRO_SIGNING_FINGERPRINT:-}"
+    [[ $own_only == false ]] || die 'produção requer os pacotes externos'
+fi
+url=${DISTRO_REPO_URL:-http://10.0.2.2:8080/$DISTRO_ARCH}
+check_repo_url "$mode" "$url"
+require_arch
+[[ $EUID != 0 ]] || die 'execute makepkg como usuário sem privilégios'
+need makepkg cargo gpg flock python3 pacman
+if [[ $own_only == false ]]; then
+    need sudo pacman-key
+    sudo -n true || die 'o build completo requer sudo sem senha no ambiente Arch descartável'
+fi
+
+work=$ROOT/work
+mkdir -p "$work"
+exec 9>"$work/.packages.lock"
+flock 9
+stage=$(mktemp -d "$work/.packages.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+output=$stage/output
+mkdir -p "$output/srcinfo" "$stage/gnupg"
+chmod 0700 "$stage/gnupg"
+# Use the clean builder's standard makepkg configuration and a single output
+# directory, with deterministic extensions for repo-add and the release workflow.
+cp /etc/makepkg.conf "$stage/makepkg.conf"
+printf '\nPKGDEST=%q\nPKGEXT=%q\n' "$output" '.pkg.tar.zst' >> "$stage/makepkg.conf"
+export BUILDDIR="$stage/makepkg"
+export XDG_CONFIG_HOME="$stage/config"
+
+public=$output/$DISTRO_ID-signing.asc
+if [[ $mode == development ]]; then
+    development_key "$work/signing/development/gnupg" \
+        "$DISTRO_NAME Development Repository (local only) <$DISTRO_ID-dev@invalid>" > "$public"
+else
+    cp -- "$DISTRO_SIGNING_PUBLIC_KEY" "$public"
+fi
+fingerprint=$(fingerprint_of "$public" "$stage/gnupg") || die 'a chave pública precisa conter uma única chave'
+check_fingerprint "$fingerprint"
+if [[ $mode == production && $fingerprint != "$DISTRO_SIGNING_FINGERPRINT" ]]; then
+    die 'a chave pública de produção não corresponde à impressão digital configurada'
+fi
+export DISTRO_REPO_URL=$url DISTRO_BUILD_MODE=$mode
+write_build_info "$mode" "$url" "$fingerprint" > "$output/build.env"
+
+copy_payload() {
+    local source=$1 destination=$2 file relative target mode link
+    while IFS= read -r -d '' file; do
+        relative=${file#"$source"/}
+        target=$destination/${relative//distro/$DISTRO_ID}
+        target=${target%.in}
+        mkdir -p "$(dirname -- "$target")"
+        mode=644
+        if [[ -x $file ]]; then mode=755; fi
+        if [[ -L $file ]]; then
+            link=$(readlink -- "$file")
+            ln -s -- "${link//distro/$DISTRO_ID}" "$target"
+        elif [[ $file == *.in ]] || grep -IqE '@(DISTRO_[A-Z0-9_]+|ARCHINSTALL_VERSION|ARCHISO_VERSION)@' "$file"; then
+            "$ROOT/scripts/render-config" "$file" > "$target"
+            chmod "$mode" "$target"
+        else
+            install -m "$mode" "$file" "$target"
+        fi
+    done < <(find "$source" \( -type f -o -type l \) -print0)
+}
+
+run_recipe() (
+    local recipe=$1 label=$2
+    shift 2
+    cd -- "$recipe"
+    makepkg --config "$stage/makepkg.conf" --printsrcinfo > "$output/srcinfo/$label"
+    makepkg --config "$stage/makepkg.conf" --noconfirm --nocolor --clean "$@"
+)
+
+data_package() {
+    local suffix=$1 description=$2 dependencies=$3 source=${4:-} backup=${5:-}
+    local recipe=$stage/$DISTRO_ID-$suffix
+    mkdir -p "$recipe/payload"
+    if [[ -n $source ]]; then
+        copy_payload "$source" "$recipe/payload"
+    fi
+    python3 - "$suffix" "$description" "$dependencies" "$backup" \
+        "$ROOT/packages/first-party/data.PKGBUILD.in" > "$recipe/PKGBUILD.in" <<'PY'
+import re
+import shlex
+import sys
+from pathlib import Path
+
+suffix, description, dependencies, backup, file = sys.argv[1:]
+source = Path(file).read_text(encoding="utf-8")
+fields = {"SUFFIX": suffix, "DESCRIPTION": description,
+          "DEPENDS": shlex.join(dependencies.split()), "BACKUP": shlex.join(backup.split())}
+sys.stdout.write(re.sub(r"@PACKAGE_([A-Z]+)@", lambda match: fields[match[1]], source))
+PY
+    "$ROOT/scripts/render-config" "$recipe/PKGBUILD.in" > "$recipe/PKGBUILD"
+    # These are copy-only packages. Runtime dependencies are resolved by pacman
+    # in the ISO and installer, with no need to install them on the builder.
+    run_recipe "$recipe" "$DISTRO_ID-$suffix" --nodeps
+}
+
+if [[ $own_only == false ]]; then
+    chmod 0711 "$stage"
+    # Build external dependencies in manifest order, inside a disposable Arch
+    # builder. The staging key is unrelated to the published repository key.
+    ext_home=$stage/external-gnupg
+    ext_public=$stage/external-build.asc
+    development_key "$ext_home" 'Build Dependency Staging <package-build@invalid>' > "$ext_public"
+    ext_fingerprint=$(fingerprint_of "$ext_public" "$stage/gnupg")
+    ext_trust=$stage/external-trust
+    sudo -n install -d -m 0755 "$ext_trust"
+    trap 'sudo -n rm -rf -- "$ext_trust"; rm -rf -- "$stage"' EXIT
+    sudo -n pacman-key --gpgdir "$ext_trust" --init
+    sudo -n pacman-key --gpgdir "$ext_trust" --populate archlinux
+    sudo -n pacman-key --gpgdir "$ext_trust" --add "$ext_public"
+    sudo -n pacman-key --gpgdir "$ext_trust" --lsign-key "$ext_fingerprint"
+    awk '
+        /^\[options\]/ { print; print "LocalFileSigLevel = Required TrustedOnly"; next }
+        /^[[:space:]]*LocalFileSigLevel[[:space:]]*=/ { next }
+        { print }
+    ' /etc/pacman.conf > "$stage/external-pacman.conf"
+
+    while read -r external; do
+        [[ -z $external || $external == \#* ]] && continue
+        [[ $external =~ ^[a-z0-9][a-z0-9.+_-]*$ ]] || die "pacote externo inválido: $external"
+        recipe=$stage/external-$external
+        cp -a -- "$ROOT/packages/external/$external" "$recipe"
+        run_recipe "$recipe" "$external" --syncdeps
+        mapfile -t built < <(cd -- "$recipe" && makepkg --config "$stage/makepkg.conf" --packagelist)
+        (("${#built[@]}" > 0)) || die "nenhum pacote externo produzido: $external"
+        for package in "${built[@]}"; do
+            gpg --batch --homedir "$ext_home" --local-user "$ext_fingerprint" \
+                --detach-sign --output "$package.sig" "$package"
+        done
+        sudo -n pacman --config "$stage/external-pacman.conf" --gpgdir "$ext_trust" \
+            -U --asdeps --needed --noconfirm "${built[@]}"
+        # Staging signatures authenticate build dependencies only. Final
+        # signatures are applied independently by build-repo.
+        for package in "${built[@]}"; do rm -- "$package.sig"; done
+    done < "$ROOT/manifests/external-packages.txt"
+fi
+
+input=$stage/inputs
+mkdir -p "$input"/{keyring,repo,base,installer}
+keyring=$input/keyring/usr/share/pacman/keyrings/$DISTRO_ID
+mkdir -p "$(dirname -- "$keyring")"
+gpg --batch --homedir "$stage/gnupg" --dearmor --output "$keyring.gpg" "$public"
+printf '%s:4:\n' "$fingerprint" > "$keyring-trusted"
+touch "$keyring-revoked"
+data_package keyring 'Chave pública do repositório' '' "$input/keyring"
+
+repo_conf=etc/pacman.d/$DISTRO_ID-repo.conf
+mkdir -p "$input/repo/$(dirname -- "$repo_conf")"
+printf '[%s]\nSigLevel = Required TrustedOnly\nServer = %s\n' "$DISTRO_REPO" "$url" \
+    > "$input/repo/$repo_conf"
+data_package repo 'Endereço do repositório pacman' "$DISTRO_ID-keyring" "$input/repo" "$repo_conf"
+
+data_package memory-config 'Configuração de memória e zram' zram-generator "$ROOT/configs/memory"
+data_package desktop-config 'Configuração de sessão e aplicativos' '' \
+    "$ROOT/configs/desktop" etc/alacritty/alacritty.toml
+
+doctor=$stage/$DISTRO_ID-ctl
+mkdir -p "$doctor/doctor"
+cp -a -- "$ROOT/crates/distroctl/"{Cargo.toml,Cargo.lock,src} "$doctor/doctor/"
+"$ROOT/scripts/render-config" "$ROOT/packages/first-party/distroctl.PKGBUILD.in" > "$doctor/PKGBUILD"
+run_recipe "$doctor" "$DISTRO_ID-ctl" --nodeps
+
+mkdir -p "$input/base/usr/lib/$DISTRO_ID"
+printf 'ID=%s\nNAME="%s"\nVERSION_ID=%s\n' "$DISTRO_ID" "$DISTRO_NAME" "$DISTRO_VERSION" \
+    > "$input/base/usr/lib/$DISTRO_ID/identity"
+base_deps=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$ROOT/manifests/base-packages.txt")
+data_package base 'Base instalada da distribuição' \
+    "$base_deps $DISTRO_KERNEL $DISTRO_ID-repo $DISTRO_ID-memory-config ${DISTRO_ID}ctl" "$input/base"
+
+desktop_deps=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$ROOT/manifests/desktop-packages.txt")
+data_package desktop 'Seleção de aplicativos e serviços do desktop' "$DISTRO_ID-desktop-config $desktop_deps"
+
+installer_lib=$input/installer/usr/lib/$DISTRO_ID/installer
+mkdir -p "$input/installer/usr/bin" "$installer_lib"
+install -m 755 "$ROOT/installer/distro-install.in" "$input/installer/usr/bin/distro-install.in"
+install -m 644 "$ROOT/installer/configure.py.in" "$installer_lib/"
+install -m 644 "$ROOT/installer/pacman-official.conf" "$installer_lib/"
+install -m 644 "$ROOT/installer/user_configuration.json.in" "$installer_lib/"
+data_package installer 'Instalação na mídia live' \
+    "archinstall=$ARCHINSTALL_VERSION arch-install-scripts python pacman util-linux gnupg" "$input/installer"
+
+python3 "$ROOT/scripts/lib/source-info.py" "$output/srcinfo" > "$output/source-info.json"
+# Keep the previous output until all recipes have succeeded.
+rm -rf -- "$work/packages.previous"
+if [[ -d $work/packages ]]; then mv -- "$work/packages" "$work/packages.previous"; fi
+if ! mv -- "$output" "$work/packages"; then
+    if [[ -d $work/packages.previous ]]; then mv -- "$work/packages.previous" "$work/packages"; fi
+    die 'falha ao colocar os pacotes construídos em work/packages'
+fi
+rm -rf -- "$work/packages.previous"
+printf '\nPacotes construídos em %s\n' "$work/packages"

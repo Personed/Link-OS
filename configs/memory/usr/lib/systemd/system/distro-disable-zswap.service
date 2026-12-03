@@ -1,0 +1,14 @@
+[Unit]
+Description=Disable zswap before starting zram swap
+DefaultDependencies=no
+ConditionPathExists=/sys/module/zswap/parameters/enabled
+After=systemd-modules-load.service
+Before=systemd-zram-setup@zram0.service swap.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh -c 'printf N > /sys/module/zswap/parameters/enabled'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=swap.target

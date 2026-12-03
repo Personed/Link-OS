@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 022
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+mode=development
+case $# in
+    0) ;;
+    1) [[ $1 == --help ]] || die "argumento desconhecido: $1"
+       printf '%s\n' 'scripts/build-repo [--mode development|production]'; exit ;;
+    2) [[ $1 == --mode ]] || die "argumento desconhecido: $1"; mode=$2 ;;
+    *) die 'uso: scripts/build-repo [--mode development|production]' ;;
+esac
+check_mode "$mode"
+if [[ $mode == production ]]; then
+    [[ -d ${GNUPGHOME:-} ]] || die 'defina GNUPGHOME com a chave privada de produção importada'
+    check_fingerprint "${DISTRO_SIGNING_FINGERPRINT:-}"
+fi
+require_arch
+[[ $EUID != 0 ]] || die 'execute a assinatura como usuário sem privilégios'
+need repo-add gpg gpgv flock
+work=$ROOT/work
+mkdir -p "$work"
+exec 8>"$work/.repo.lock"
+exec 9>"$work/.packages.lock"
+flock 8
+flock -s 9
+input=$work/packages
+info=$input/build.env
+[[ -f $info ]] || die 'execute scripts/build-packages antes de construir o repositório'
+for field in DISTRO_ID DISTRO_VERSION DISTRO_ARCH DISTRO_REPO; do
+    [[ $(build_value "$field" "$info") == "${!field}" ]] ||
+        die "pacotes de outra configuração ($field)"
+done
+[[ $(build_value DISTRO_BUILD_MODE "$info") == "$mode" ]] || die 'modo dos pacotes não corresponde à assinatura'
+url=$(build_value DISTRO_REPO_URL "$info")
+fingerprint=$(build_value DISTRO_SIGNING_FINGERPRINT "$info")
+check_repo_url "$mode" "$url"
+check_fingerprint "$fingerprint"
+if [[ $mode == production ]]; then
+    [[ $DISTRO_SIGNING_FINGERPRINT == "$fingerprint" ]] || die 'impressão digital de produção divergente'
+    if [[ -n ${DISTRO_REPO_URL:-} && $DISTRO_REPO_URL != "$url" ]]; then
+        die 'endereço de produção divergente dos pacotes construídos'
+    fi
+else
+    export GNUPGHOME="$work/signing/development/gnupg"
+fi
+[[ -d $GNUPGHOME ]] || die 'chave de desenvolvimento ausente, reconstrua os pacotes'
+gpg --batch --list-secret-keys "$fingerprint" >/dev/null ||
+    die 'a chave privada correspondente não está disponível'
+
+stage=$(mktemp -d "$work/.repo.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+repository=$stage/repo/$DISTRO_ARCH
+mkdir -p "$repository" "$stage/check-gnupg"
+chmod 0700 "$stage/check-gnupg"
+public=$repository/$DISTRO_ID-signing.asc
+cp -- "$input/$DISTRO_ID-signing.asc" "$public"
+[[ $(fingerprint_of "$public" "$stage/check-gnupg") == "$fingerprint" ]] ||
+    die 'chave pública do artefato não corresponde à chave de assinatura'
+verify_key=$stage/repository-key.gpg
+gpg --batch --homedir "$stage/check-gnupg" --dearmor --output "$verify_key" "$public"
+verify() {
+    gpgv --homedir "$stage/check-gnupg" --keyring "$verify_key" "$1.sig" "$1"
+}
+
+shopt -s nullglob
+packages=("$input/"*.pkg.tar.zst)
+(("${#packages[@]}" > 0)) || die 'nenhum pacote para publicar'
+for package in "${packages[@]}"; do
+    filename=${package##*/}
+    destination=$repository/$filename
+    [[ $filename =~ ^[A-Za-z0-9_+.-]+\.pkg\.tar\.zst$ ]] || die "nome de pacote inválido: $filename"
+    # Do not allow artifact symlinks to reach the signing environment.
+    [[ ! -L $package && ! -L $package.sig ]] || die "artefato inesperado: $filename"
+    cp -- "$package" "$destination"
+    if [[ -f $package.sig ]]; then
+        cp -- "$package.sig" "$destination.sig"
+    else
+        gpg --batch --local-user "$fingerprint" --detach-sign --output "$destination.sig" "$destination"
+    fi
+    verify "$destination"
+done
+db=$repository/$DISTRO_REPO.db.tar.gz
+repo-add --sign --key "$fingerprint" --include-sigs --nocolor "$db" "$repository/"*.pkg.tar.zst
+for basename in "$DISTRO_REPO.db" "$DISTRO_REPO.files"; do
+    # repo-add signs the main database. Versions that omit the files signature
+    # get the same detached signature and matching alias explicitly.
+    if [[ ! -f $repository/$basename.tar.gz.sig ]]; then
+        gpg --batch --local-user "$fingerprint" --detach-sign \
+            --output "$repository/$basename.tar.gz.sig" "$repository/$basename.tar.gz"
+    fi
+    if [[ ! -f $repository/$basename.sig ]]; then
+        ln -sfn "$basename.tar.gz.sig" "$repository/$basename.sig"
+    fi
+    verify "$repository/$basename"
+done
+cp -- "$info" "$stage/repo/build.env"
+rm -rf -- "$work/repo.previous"
+if [[ -d $work/repo ]]; then mv -- "$work/repo" "$work/repo.previous"; fi
+if ! mv -- "$stage/repo" "$work/repo"; then
+    if [[ -d $work/repo.previous ]]; then mv -- "$work/repo.previous" "$work/repo"; fi
+    die 'falha ao colocar o repositório assinado em work/repo'
+fi
+rm -rf -- "$work/repo.previous"
+printf '\nRepositório assinado em %s/%s\n' "$work/repo" "$DISTRO_ARCH"
