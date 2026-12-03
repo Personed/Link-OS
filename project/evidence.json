@@ -82,6 +82,18 @@
       ],
       "summary": "Build e ciclo real de instalação, atualização e remoção dos oito pacotes próprios em contêineres Arch descartáveis. A árvore dos metapacotes do destino ficou com 614 pacotes e dispensou o instalador, a conta e o overlay live. O pacman verificou 63 entradas dos pacotes próprios sem alterações e preservou as preferências de Alacritty, Hyprland e Caelestia, com .pacnew e .pacsave para o default administrativo editado. O perfil UEFI incluiu o instalador e os arquivos live. O relatório docs/planning/PACKAGE_LIFECYCLE_VALIDATION.md registra versões, logs, SHA-256 dos componentes e o limite do hook de módulos sem systemd como PID 1."
     },
+    "LOS-007": {
+      "status": "passed",
+      "commit": "a3957d5b20e407166895bdc0e72f229198e303fc",
+      "environment": "vm",
+      "validatedAt": "2026-12-03T20:32:36-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/7",
+        "https://archive.archlinux.org/repos/2026/12/03/",
+        "https://github.com/quickshell-mirror/quickshell/tree/v0.3.2"
+      ],
+      "summary": "O relatório docs/planning/DESKTOP_STACK_VALIDATION.md registra a incompatibilidade do Quickshell oficial, o build corrigido com 20 pacotes assinados, a resolução limpa e a substituição do pacote oficial pelo pacman. Em QEMU TCG, Qt 6.12.1 coincidiu no build e em execução, Hyprland carregou a configuração e as camadas do Caelestia, o launcher abriu e fechou e os plugins nativos foram carregados. O ensaio terminou com código 0 e desligamento normal. O relatório identifica os digests do repositório de componentes e do log serial."
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",

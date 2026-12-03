@@ -40,6 +40,8 @@ O wrapper usa a versão do Archinstall fixada em `project.conf`. Seu perfil conf
 
 A primeira transação usa os mirrors do Arch. A segunda importa a chave pública da distro da mídia live na base de confiança do destino e instala os pacotes a partir do repositório assinado contido na ISO. O pacman instalado lê o endpoint do pacote `distro-repo`. A configuração de login, o usuário e a própria ferramenta de instalação da mídia live ficam restritos à ISO. Os logs de Archinstall ficam em `/var/log/archinstall/install.log`. Em caso de falha depois do particionamento, preserve os logs e crie outro `qcow2` vazio para repetir o teste.
 
+O `quickshell-link-os` exige a versão do Qt com a qual foi construído. Para o ensaio de instalação, confira a versão de Qt Base, Declarative e Wayland nos mirrors antes de executar `distro-install`. Um mirror com Qt mais novo pode fazer a transação do desktop falhar depois do particionamento. [Relatório da LOS-007](planning/DESKTOP_STACK_VALIDATION.md)
+
 A integração foi conferida com o código do Archinstall fixado no projeto e com o modo guiado em `--dry-run` sobre dispositivos simulados. O procedimento de instalação acima exercita os pontos de montagem, a ESP e o boot que dependem da VM real. [Archinstall 4.5](https://github.com/archlinux/archinstall/tree/4.5)
 
 ## Verificar após reiniciar
@@ -52,7 +54,8 @@ loginctl session-status
 systemctl is-active NetworkManager greetd
 nmcli device status
 wpctl status
-qs --version
+qs --version -v
+qs --private-check-compat
 journalctl --user -b -u caelestia-shell.service
 systemctl --user is-active pipewire pipewire-pulse wireplumber
 systemctl --user is-active xdg-desktop-portal xdg-desktop-portal-hyprland

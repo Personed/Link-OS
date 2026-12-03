@@ -82,6 +82,10 @@ do destino com as dependências reais. As etapas seguintes verificam a
 versão instalada, os arquivos empacotados e a preservação das preferências
 do usuário e do administrador.
 
+Para conferir a composição Hyprland, Caelestia, Quickshell e Qt após
+mudar o snapshot ou uma receita externa, siga o
+[ensaio de compatibilidade da LOS-007](planning/DESKTOP_STACK_VALIDATION.md).
+
 ## ISO UEFI
 
 ```bash
