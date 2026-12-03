@@ -1,0 +1,37 @@
+# Adapted from Arch Linux quickshell 0.3.2-1.
+pkgname=quickshell-link-os
+pkgver=0.3.2
+pkgrel=1
+pkgdesc='Quickshell built against the Link OS Qt snapshot'
+arch=(x86_64)
+url='https://git.outfoxxed.me/quickshell/quickshell'
+license=('LGPL-3.0-only')
+_qt_version=6.12.1
+_git_revision=4f508be500dea6e5732cc3d50382a0048b17e7b1
+depends=(cpptrace libcpptrace.so glibc hicolor-icon-theme jemalloc libjemalloc.so
+    libdrm libgcc libgcc_s.so libglvnd libEGL.so libOpenGL.so libpipewire
+    libpipewire-0.3.so libstdc++ libstdc++.so libxcb mesa pam libpam.so polkit
+    "qt6-base=$_qt_version" "qt6-declarative=$_qt_version" qt6-svg
+    "qt6-wayland=$_qt_version" wayland libwayland-client.so)
+makedepends=(cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols)
+provides=("quickshell=$pkgver")
+conflicts=(quickshell)
+source=("quickshell-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('f14115a73c9fff6aa6399f924b632e88c3ce2cead2657f814a7825341f35baad')
+
+build() {
+    cmake -S quickshell -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DDISTRIBUTOR='Downstream Link OS package' \
+        -DDISTRIBUTOR_DEBUGINFO_AVAILABLE=Yes \
+        -DGIT_REVISION="$_git_revision" \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DINSTALL_QML_PREFIX=lib/qt6/qml
+    cmake --build build
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    "$pkgdir/usr/bin/quickshell" --private-check-compat
+    install -Dm644 quickshell/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
