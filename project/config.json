@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Link OS",
+    "repository": "Personed/Link-OS",
+    "description": "Distribuição Arch x86_64 com Hyprland, Caelestia, zram Zstd e preferência por aplicativos em Rust, acompanhada por evidências até a aceitação como sistema principal.",
+    "githubUrl": "https://github.com/Personed/Link-OS",
+    "issuesUrl": "https://github.com/Personed/Link-OS/issues",
+    "pagesUrl": "https://personed.github.io/Link-OS/",
+    "implementationStatus": "published_awaiting_audit",
+    "hardware": {
+      "cpu": "Ryzen 5 4600G",
+      "ram": "16 GB",
+      "gpu": "Radeon RX 580 8 GB",
+      "testingScope": "Máquinas virtuais nesta etapa; hardware físico em fase futura."
+    },
+    "readinessNote": "A prontidão exige gates sustentados por evidências da versão, commit, SHA-256 e release de uma candidata verificável. Fechar issues não comprova validação. Os marcos avançam por dependências e evidências, sem datas fixas de conclusão.",
+    "implementationCommit": "700c2130cb50c2fd8272983a82903339642649be"
+  },
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "Baseline e gestão",
+      "objective": "Conferir a entrega publicada, auditar o estado real e estabelecer documentação, issues e painel rastreáveis.",
+      "order": 0
+    },
+    {
+      "id": "M1",
+      "title": "Pacotes e construção da ISO",
+      "objective": "Construir o conjunto de pacotes e uma ISO com fontes, versões e artefatos rastreáveis.",
+      "order": 1
+    },
+    {
+      "id": "M2",
+      "title": "Instalação e boot em VM",
+      "objective": "Demonstrar boot live, instalação e reinicialização em discos virtuais descartáveis.",
+      "order": 2
+    },
+    {
+      "id": "M3",
+      "title": "Desktop e aplicativos",
+      "objective": "Validar a sessão, serviços, integração dos aplicativos, memória e diagnóstico no sistema instalado.",
+      "order": 3
+    },
+    {
+      "id": "M4",
+      "title": "Atualizações e recuperação",
+      "objective": "Atualizar uma instalação existente e demonstrar recuperação e restauração de dados.",
+      "order": 4
+    },
+    {
+      "id": "M5",
+      "title": "Release e segurança",
+      "objective": "Publicar uma candidata verificável com pipeline, assinaturas, testes e limitações documentadas.",
+      "order": 5
+    },
+    {
+      "id": "M6",
+      "title": "Hardware e uso principal",
+      "objective": "Validar futuramente o PC alvo, os fluxos essenciais e quatorze dias de uso real antes da migração.",
+      "order": 6
+    },
+    {
+      "id": "M7",
+      "title": "Unify futuro",
+      "objective": "Integrar o Unify conforme as capacidades upstream amadurecerem, sem bloquear a primeira aceitação de uso diário.",
+      "order": 7
+    }
+  ],
+  "gates": [
+    {
+      "id": "G1",
+      "title": "Baseline auditado",
+      "description": "A entrega existente está identificada no remoto, auditada e relacionada ao plano rastreável.",
+      "required": true,
+      "taskIds": [
+        "LOS-001",
+        "LOS-002",
+        "LOS-003"
+      ]
+    },
+    {
+      "id": "G2",
+      "title": "Pacotes e ISO reconstruíveis",
+      "description": "As entradas de build estão registradas e os pacotes, repositório e ISO foram construídos e reconstruídos com evidências.",
+      "required": true,
+      "taskIds": [
+        "LOS-004",
+        "LOS-005",
+        "LOS-006",
+        "LOS-007",
+        "LOS-008",
+        "LOS-009"
+      ]
+    },
+    {
+      "id": "G3",
+      "title": "Instalação e boot em VM",
+      "description": "A ISO inicializa, instala e reinicia pelo disco virtual, com isolamento do live e tratamento de falhas verificados.",
+      "required": true,
+      "taskIds": [
+        "LOS-010",
+        "LOS-011",
+        "LOS-012",
+        "LOS-013"
+      ]
+    },
+    {
+      "id": "G4",
+      "title": "Desktop funcional",
+      "description": "Sessão, serviços, portais, aplicativos, memória e diagnóstico funcionam no ambiente instalado avaliado.",
+      "required": true,
+      "taskIds": [
+        "LOS-014",
+        "LOS-015",
+        "LOS-016",
+        "LOS-017",
+        "LOS-018",
+        "LOS-019"
+      ]
+    },
+    {
+      "id": "G5",
+      "title": "Atualização e recuperação",
+      "description": "Atualizações, recuperação de regressões, backup e falhas de manutenção foram exercitados com sucesso em ambientes descartáveis.",
+      "required": true,
+      "taskIds": [
+        "LOS-020",
+        "LOS-021",
+        "LOS-022",
+        "LOS-023"
+      ]
+    },
+    {
+      "id": "G6",
+      "title": "Candidata distribuível",
+      "description": "Uma release candidate possui ISO, SHA-256, commit e release identificados, artefatos e assinaturas verificáveis, CI coerente e revisão dos componentes privilegiados. A aceitação exige evidências vinculadas à candidata avaliada.",
+      "required": true,
+      "taskIds": [
+        "LOS-024",
+        "LOS-025",
+        "LOS-026",
+        "LOS-027"
+      ]
+    },
+    {
+      "id": "G7",
+      "title": "Hardware alvo validado",
+      "description": "A futura máquina Ryzen 5 4600G, 16 GB e RX 580 8 GB passou pela matriz física de gráficos, periféricos e estabilidade.",
+      "required": true,
+      "taskIds": [
+        "LOS-028",
+        "LOS-029",
+        "LOS-030",
+        "LOS-031"
+      ]
+    },
+    {
+      "id": "G8",
+      "title": "Uso principal aceito",
+      "description": "Os aplicativos essenciais, Fortnite e quatorze dias de uso controlado foram validados, com aceitação explícita do mantenedor.",
+      "required": true,
+      "taskIds": [
+        "LOS-032",
+        "LOS-033",
+        "LOS-034",
+        "LOS-035"
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "title": "PRD",
+      "description": "Objetivos, requisitos e escopo do produto.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/PRD.md"
+    },
+    {
+      "title": "SDD",
+      "description": "Arquitetura e decisões técnicas da distribuição.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/SDD.md"
+    },
+    {
+      "title": "Roadmap",
+      "description": "Marcos e dependências até o uso principal.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/ROADMAP.md"
+    },
+    {
+      "title": "Critérios de prontidão",
+      "description": "Gates, evidências e regras de aceitação da candidata.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/READINESS.md"
+    },
+    {
+      "title": "Hardware alvo",
+      "description": "Máquina prevista e matriz de validação física futura.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/HARDWARE.md"
+    },
+    {
+      "title": "Integração Unify",
+      "description": "Contrato e fases da futura central de aplicativos.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/UNIFY.md"
+    },
+    {
+      "title": "Estado observado",
+      "description": "Baseline do repositório, origem da entrega do Codex e limites das evidências disponíveis.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/BASELINE.md"
+    },
+    {
+      "title": "Como atualizar o projeto",
+      "description": "Issues, evidências e automação do painel.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/PROJECT_OPERATIONS.md"
+    }
+  ],
+  "isoWorkflowFiles": [
+    ".github/workflows/release.yml"
+  ]
+}

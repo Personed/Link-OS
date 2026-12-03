@@ -1,5 +1,9 @@
 /work/
 /target/
 **/target/
-__pycache__/
 /out/
+/dist/
+/build/
+/.openai/
+__pycache__/
+*.pyc

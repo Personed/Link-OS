@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "candidate": {
+    "version": null,
+    "sha256": null,
+    "commit": null,
+    "releaseUrl": null
+  },
+  "taskEvidence": {},
+  "gateEvidence": {}
+}

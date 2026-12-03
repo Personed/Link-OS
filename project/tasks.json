@@ -1,0 +1,1121 @@
+{
+  "schemaVersion": 1,
+  "tasks": [
+    {
+      "id": "LOS-001",
+      "title": "Confirmar a publicação e preservar a entrega existente do Codex",
+      "phase": "M0",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G1"
+      ],
+      "dependencyIds": [],
+      "description": "Na inspeção inicial o remoto estava vazio. Durante o planejamento passou a conter o commit 700c2130cb50c2fd8272983a82903339642649be, com a implementação da distro e integração do Unify. Registrar essa mudança observada, preservar os fontes e reconciliar o planejamento antes da auditoria funcional. O planejamento não publica novamente o código nem presume como essa publicação foi autorizada.",
+      "acceptance": [
+        "Registrar o commit publicado e a origem observável no GitHub.",
+        "Identificar os diretórios da distro, a integração do Unify e os documentos existentes.",
+        "Adicionar o planejamento sobre o histórico existente, preservando os arquivos e sem force push.",
+        "Registrar no baseline que a presença de código não comprova build, instalação ou uso diário."
+      ],
+      "evidenceRequired": [
+        "URL do commit 700c2130cb50c2fd8272983a82903339642649be e inventário do conteúdo publicado.",
+        "Commit de integração do planejamento que preserve a entrega existente."
+      ],
+      "area": "baseline",
+      "kind": "planning",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-002",
+      "title": "Auditar a entrega do Codex e mapear os requisitos à implementação",
+      "phase": "M0",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G1"
+      ],
+      "dependencyIds": [
+        "LOS-001"
+      ],
+      "description": "Inspecionar a implementação publicada antes de decompor correções. Classificar cada requisito como implementado, executado, validado ou pendente, preservando o trabalho que já estiver correto.",
+      "acceptance": [
+        "Ler AGENTS.md, documentação, scripts, pacotes, instalador, workflows e ferramenta Rust existentes.",
+        "Mapear requisitos do PRD e SDD a arquivos, testes e evidências verificáveis.",
+        "Registrar divergências concretas e criar ou ajustar tarefas sem presumir falhas do Codex.",
+        "Registrar o commit auditado e identificar os comandos que ainda não puderam ser executados."
+      ],
+      "evidenceRequired": [
+        "Relatório de baseline vinculado ao commit auditado.",
+        "Matriz requisito → implementação → verificação → issue restante."
+      ],
+      "area": "baseline",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-003",
+      "title": "Entregar PRD, SDD, roadmap, issues e painel de evolução rastreáveis",
+      "phase": "M0",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G1"
+      ],
+      "dependencyIds": [],
+      "description": "Manter a gestão do projeto no GitHub e um painel simples no GitHub Pages. O painel deve separar andamento das tarefas de prontidão da ISO e apresentar a ausência da implementação remota com clareza.",
+      "acceptance": [
+        "Publicar PRD, SDD, roadmap e critérios de prontidão coerentes com as decisões do usuário.",
+        "Criar issues com IDs estáveis, dependências, critérios de aceite e evidências exigidas.",
+        "Publicar o painel e verificar navegação, filtros, atualização de dados e links para as issues.",
+        "Demonstrar que fechar uma issue sem evidência não aprova automaticamente um gate.",
+        "Exibir data da sincronização, candidato avaliado e estado real da publicação/auditoria da implementação."
+      ],
+      "evidenceRequired": [
+        "URLs dos documentos, issues e site publicado.",
+        "Execução bem-sucedida do workflow do painel e registro de verificação funcional."
+      ],
+      "area": "governance",
+      "kind": "planning",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-004",
+      "title": "Auditar e fixar as fontes, versões e manifests da distribuição",
+      "phase": "M1",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G2"
+      ],
+      "dependencyIds": [
+        "LOS-002"
+      ],
+      "description": "Conferir como a entrega registra os pacotes Arch, fontes externas, toolchain e identidade da distro. Completar o manifesto para reconstruir o conjunto selecionado sem depender de branches móveis.",
+      "acceptance": [
+        "Centralizar nome, identificadores e versão sem valores divergentes entre pacotes e ISO.",
+        "Registrar versões, commits e checksums de todas as fontes usadas no build aprovado.",
+        "Manter uma composição coerente de repositórios e snapshots, incluindo pacotes externos.",
+        "Declarar a arquitetura mínima suportada e remover otimizações específicas da máquina de build dos binários distribuídos."
+      ],
+      "evidenceRequired": [
+        "Manifesto de entradas do build versionado e validado.",
+        "Relatório de resolução das fontes e hashes do conjunto selecionado."
+      ],
+      "area": "build",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-005",
+      "title": "Validar um ambiente Arch limpo para construção local e CI",
+      "phase": "M1",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G2"
+      ],
+      "dependencyIds": [
+        "LOS-002",
+        "LOS-004"
+      ],
+      "description": "Executar os scripts existentes em um ambiente Arch descartável e documentar as capacidades necessárias. Ajustar apenas os problemas reproduzidos, incluindo namespaces, armazenamento e ferramentas.",
+      "acceptance": [
+        "Executar um preflight que identifica sistema, versões, espaço disponível e capacidades exigidas.",
+        "Demonstrar o build no ambiente suportado, utilizando usuário comum quando isso for compatível.",
+        "Fornecer um procedimento repetível de preparação do runner ou da VM de build.",
+        "Produzir falha explícita quando um requisito estiver ausente, sem mascarar erro como sucesso."
+      ],
+      "evidenceRequired": [
+        "Log do preflight e descrição versionada do ambiente.",
+        "Execução CI ou sessão de build com versões e resultado observados."
+      ],
+      "area": "build",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-006",
+      "title": "Validar os pacotes próprios e a separação das configurações pessoais",
+      "phase": "M1",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G2"
+      ],
+      "dependencyIds": [
+        "LOS-002",
+        "LOS-004",
+        "LOS-005"
+      ],
+      "description": "Conferir PKGBUILDs e conteúdo dos pacotes da distro. Demonstrar que as configurações duráveis são instaladas e atualizadas por pacotes, preservando alterações do usuário.",
+      "acceptance": [
+        "Construir os pacotes próprios em ambiente limpo e verificar dependências e arquivos instalados.",
+        "Instalar, atualizar e remover os pacotes em sistema descartável com resultados documentados.",
+        "Preservar preferências pessoais em uma atualização de versão de configuração.",
+        "Garantir que configurações exclusivas da sessão live não sejam dependências do sistema instalado."
+      ],
+      "evidenceRequired": [
+        "Pacotes produzidos, manifests de conteúdo e logs de build.",
+        "Teste de ciclo de vida e de preservação de uma configuração pessoal modificada."
+      ],
+      "area": "packaging",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-007",
+      "title": "Validar o conjunto de versões Hyprland, Caelestia, Quickshell e Qt",
+      "phase": "M1",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G2"
+      ],
+      "dependencyIds": [
+        "LOS-004",
+        "LOS-005"
+      ],
+      "description": "Conferir o conjunto externo escolhido pela implementação e registrar uma composição compatível. Corrigir empacotamento ou integração somente a partir de falhas observadas.",
+      "acceptance": [
+        "Revisar os PKGBUILDs utilizados e registrar commits ou releases das dependências externas.",
+        "Construir e instalar o conjunto sem buscar HEAD não registrado durante a release.",
+        "Confirmar carregamento dos módulos e plugins necessários em uma sessão de teste.",
+        "Documentar como atualizar e reconstruir o conjunto quando dependências mudarem."
+      ],
+      "evidenceRequired": [
+        "Manifesto de versões e logs dos pacotes externos.",
+        "Registro de inicialização da shell sem erros bloqueadores de dependência."
+      ],
+      "area": "desktop",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-008",
+      "title": "Validar o repositório pacman assinado e o bootstrap de confiança",
+      "phase": "M1",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G2"
+      ],
+      "dependencyIds": [
+        "LOS-005",
+        "LOS-006",
+        "LOS-007"
+      ],
+      "description": "Demonstrar distribuição dos pacotes próprios por um repositório utilizável pelo pacman. Separar chaves de desenvolvimento de produção e verificar a instalação inicial do keyring.",
+      "acceptance": [
+        "Gerar banco e assinaturas e instalar os pacotes por um endpoint local ou de teste.",
+        "Validar bootstrap do keyring e configuração do repositório no ambiente live e no instalado.",
+        "Rejeitar um pacote alterado ou assinatura inválida com erro verificável.",
+        "Documentar publicação consistente do banco e dos pacotes sem desabilitar verificação de assinaturas."
+      ],
+      "evidenceRequired": [
+        "Banco de teste, assinaturas e fingerprints públicas utilizadas.",
+        "Logs de instalação válida e de rejeição do artefato adulterado."
+      ],
+      "area": "repository",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-009",
+      "title": "Produzir e reconstruir uma ISO com entradas e artefatos rastreáveis",
+      "phase": "M1",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G2"
+      ],
+      "dependencyIds": [
+        "LOS-004",
+        "LOS-005",
+        "LOS-006",
+        "LOS-007",
+        "LOS-008"
+      ],
+      "description": "Executar o perfil archiso existente com o conjunto de pacotes aprovado. Reconstruir a partir das mesmas entradas e distinguir equivalência do conjunto de identidade byte a byte.",
+      "acceptance": [
+        "Gerar uma ISO válida com identidade, kernel, initramfs e templates de boot coerentes.",
+        "Produzir packages.txt, fontes, build-info e SHA256 da imagem.",
+        "Reexecutar o build a partir das entradas registradas e explicar qualquer diferença de artefato.",
+        "Registrar tamanho e localização dos artefatos sem apresentar uma pasta de arquivos como ISO construída."
+      ],
+      "evidenceRequired": [
+        "Logs de duas construções e manifests comparados.",
+        "ISO acessível com SHA256, tamanho e identificação do commit de origem."
+      ],
+      "area": "iso",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-010",
+      "title": "Validar boot UEFI do ambiente live em máquinas virtuais",
+      "phase": "M2",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G3"
+      ],
+      "dependencyIds": [
+        "LOS-009"
+      ],
+      "description": "Inicializar a ISO candidata em VMs descartáveis com UEFI. Verificar a experiência live e separar o suporte de GPU virtual do suporte ao computador físico futuro.",
+      "acceptance": [
+        "Iniciar a ISO por UEFI e obter sessão utilizável ou diagnóstico legível de falha.",
+        "Confirmar terminal, rede, acesso ao instalador e saída limpa da sessão live.",
+        "Executar a matriz de RAM definida para os testes e registrar os recursos virtuais usados.",
+        "Registrar explicitamente quais funções dependentes de hardware não foram validadas na VM."
+      ],
+      "evidenceRequired": [
+        "Configuração da VM, hash da ISO e log de boot.",
+        "Capturas ou registro da sessão live e checklist preenchido."
+      ],
+      "area": "boot",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-011",
+      "title": "Validar a instalação em disco virtual com seleção explícita do destino",
+      "phase": "M2",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G3"
+      ],
+      "dependencyIds": [
+        "LOS-009",
+        "LOS-010"
+      ],
+      "description": "Conferir a versão e o schema do Archinstall integrado e executar a instalação somente em discos descartáveis. Verificar que o alvo e as operações destrutivas são apresentados corretamente.",
+      "acceptance": [
+        "Validar a configuração contra a versão do instalador distribuída.",
+        "Instalar em disco virtual vazio após seleção e confirmação explícitas do destino.",
+        "Conferir partições UEFI, Btrfs, compressão, usuário, idioma, rede, kernel e boot.",
+        "Registrar falhas do instalador de modo acionável sem incluir senhas ou outros segredos nos logs."
+      ],
+      "evidenceRequired": [
+        "Versão do instalador, configuração sanitizada e esquema de disco virtual.",
+        "Log completo da instalação e verificação dos arquivos de destino."
+      ],
+      "area": "installer",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-012",
+      "title": "Validar o primeiro boot do sistema instalado e remover estado exclusivo do live",
+      "phase": "M2",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G3"
+      ],
+      "dependencyIds": [
+        "LOS-011"
+      ],
+      "description": "Reiniciar a instalação virtual pelo disco sem a ISO e conferir sua identidade própria. Demonstrar que o desktop e os pacotes da distro persistem independentemente do ambiente live.",
+      "acceptance": [
+        "Inicializar pelo disco sem mídia live e autenticar com o usuário criado.",
+        "Verificar kernel, módulos, initramfs, rede e sessão gráfica instalados.",
+        "Confirmar ausência de conta live, autologin indevido e permissões administrativas temporárias.",
+        "Gerar identidade de máquina própria e verificar que os defaults duráveis pertencem aos pacotes."
+      ],
+      "evidenceRequired": [
+        "Logs de boot do disco e inventário dos pacotes instalados.",
+        "Checklist de isolamento entre live e sistema instalado com comandos executados."
+      ],
+      "area": "installer",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-013",
+      "title": "Validar falhas e repetição da instalação preservando discos fora do alvo",
+      "phase": "M2",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G3"
+      ],
+      "dependencyIds": [
+        "LOS-011",
+        "LOS-012"
+      ],
+      "description": "Exercitar os caminhos de erro em VMs descartáveis com mais de um disco. Validar a preservação de dados simulados fora do alvo e a recuperação ou reinicialização segura de uma tentativa interrompida.",
+      "acceptance": [
+        "Testar ausência de rede, espaço insuficiente e interrupção em etapas documentadas.",
+        "Confirmar por hashes que um disco virtual não selecionado permanece intacto.",
+        "Apresentar o estado parcial e instruções de recuperação sem registrar sucesso falso.",
+        "Validar criptografia e outros layouts apenas se forem oferecidos pelo instalador da release."
+      ],
+      "evidenceRequired": [
+        "Matriz de falhas com resultados e logs sanitizados.",
+        "Hashes antes e depois dos dados de controle no disco não selecionado."
+      ],
+      "area": "installer",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-014",
+      "title": "Validar a sessão Hyprland e Caelestia no sistema instalado",
+      "phase": "M3",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G4"
+      ],
+      "dependencyIds": [
+        "LOS-007",
+        "LOS-012"
+      ],
+      "description": "Conferir inicialização, encerramento e integração da sessão gráfica existente. Corrigir duplicação de serviços ou configurações somente se forem observadas nos testes.",
+      "acceptance": [
+        "Abrir e encerrar a sessão repetidamente sem serviços duplicados ou processos órfãos persistentes.",
+        "Verificar launcher, atalhos, painel, notificações e bloqueio de sessão.",
+        "Confirmar persistência de preferências após nova sessão e atualização de configuração.",
+        "Registrar uma captura do desktop e os erros relevantes do journal."
+      ],
+      "evidenceRequired": [
+        "Checklist de sessão com versão do conjunto de desktop.",
+        "Logs de início e encerramento e evidência visual do comportamento testado."
+      ],
+      "area": "desktop",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-015",
+      "title": "Validar rede, áudio e autenticação de operações no ambiente instalado",
+      "phase": "M3",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G4"
+      ],
+      "dependencyIds": [
+        "LOS-012",
+        "LOS-014"
+      ],
+      "description": "Verificar os serviços essenciais no ambiente virtual suportado. Recursos físicos, como Wi-Fi e Bluetooth do computador alvo, permanecem na matriz futura de hardware.",
+      "acceptance": [
+        "Confirmar obtenção de rede, resolução DNS e reconexão na interface virtual.",
+        "Testar o fluxo de áudio disponível e a integração PipeWire/WirePlumber.",
+        "Validar solicitações de autenticação do usuário para operações administrativas previstas.",
+        "Documentar a matriz de serviços habilitados e suas dependências sem confundir simulação com periférico físico."
+      ],
+      "evidenceRequired": [
+        "Logs de serviços e testes de conectividade e áudio.",
+        "Registro das operações autorizadas, recusadas e não aplicáveis ao ambiente virtual."
+      ],
+      "area": "services",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-016",
+      "title": "Validar portais, compartilhamento de tela e associações de arquivos",
+      "phase": "M3",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G4"
+      ],
+      "dependencyIds": [
+        "LOS-012",
+        "LOS-014",
+        "LOS-015"
+      ],
+      "description": "Executar os fluxos de integração entre aplicações e a sessão Wayland. Verificar especialmente abertura e salvamento de arquivos e os portais utilizados pelos aplicativos distribuídos.",
+      "acceptance": [
+        "Abrir e salvar arquivos por aplicações que usam portais e verificar o seletor apresentado.",
+        "Compartilhar uma janela ou tela em aplicativo suportado e encerrar o compartilhamento.",
+        "Validar aplicativos padrão, links, MIME e área de transferência nos fluxos escolhidos.",
+        "Registrar combinações suportadas e erros de portais com versões e logs."
+      ],
+      "evidenceRequired": [
+        "Matriz de aplicativos e fluxos testados.",
+        "Logs dos portais e registro dos resultados de compartilhamento e abertura de arquivos."
+      ],
+      "area": "desktop",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-017",
+      "title": "Validar COSMIC Files e o conjunto de aplicativos preferenciais em Rust",
+      "phase": "M3",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G4"
+      ],
+      "dependencyIds": [
+        "LOS-012",
+        "LOS-014",
+        "LOS-016"
+      ],
+      "description": "Verificar a seleção real de aplicativos e sua integração com Hyprland. Medir cenários úteis em vez de considerar a linguagem de implementação como evidência de desempenho.",
+      "acceptance": [
+        "Testar no COSMIC Files cópia, conflitos, renomeação, lixeira e diretórios grandes com dados de teste.",
+        "Verificar Alacritty, Yazi e suas prévias, editor básico e utilitários incluídos.",
+        "Confirmar associações de arquivos e preservar os comandos convencionais usados pelos scripts.",
+        "Registrar dependências adicionais, limitações e tempos de abertura no ambiente de referência."
+      ],
+      "evidenceRequired": [
+        "Checklist funcional por aplicativo e conjunto de dados usado.",
+        "Medições repetidas com contexto de RAM, CPU virtual, cache e versões."
+      ],
+      "area": "applications",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-018",
+      "title": "Validar zram Zstd, política de swap e comportamento sob pressão de memória",
+      "phase": "M3",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G4"
+      ],
+      "dependencyIds": [
+        "LOS-012",
+        "LOS-015"
+      ],
+      "description": "Verificar a configuração empacotada de zram e o comportamento real do sistema sob carga controlada. Registrar a política de zswap e a compressão Btrfs independentemente da compressão da memória.",
+      "acceptance": [
+        "Confirmar tamanho lógico, algoritmo Zstd, prioridade e ativação do dispositivo zram.",
+        "Verificar swappiness, política de zswap e opções de montagem Btrfs efetivas.",
+        "Exercitar pressão de memória em VMs de 4, 8 e 16 GB sem atingir o host de desenvolvimento.",
+        "Registrar responsividade, consumo e eventos OOM e justificar qualquer ajuste em relação ao padrão inicial."
+      ],
+      "evidenceRequired": [
+        "Saídas de zramctl, swapon, sysctl e opções de montagem.",
+        "Relatório da carga, métricas e eventos observados em cada configuração de RAM."
+      ],
+      "area": "memory",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-019",
+      "title": "Validar distroctl doctor com diagnóstico honesto e saída estruturada",
+      "phase": "M3",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G4"
+      ],
+      "dependencyIds": [
+        "LOS-002",
+        "LOS-012"
+      ],
+      "description": "Auditar a ferramenta Rust entregue e testar seus contratos de diagnóstico somente leitura. Manter o diagnóstico do sistema separado do inventário e gerenciamento de aplicativos do Unify.",
+      "acceptance": [
+        "Verificar saídas humana e JSON e códigos de retorno documentados.",
+        "Cobrir parsing de dados reais, fontes ausentes, permissões insuficientes e execução sem sessão gráfica.",
+        "Distinguir estado saudável, problema, informação indisponível e verificação não aplicável.",
+        "Comparar os resultados com leituras diretas do sistema instalado sem provocar alterações de configuração."
+      ],
+      "evidenceRequired": [
+        "Resultados dos testes relevantes e exemplos JSON validados.",
+        "Comparação de doctor com o estado observado na VM instalada."
+      ],
+      "area": "diagnostics",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-020",
+      "title": "Validar atualização completa da base e de pacotes próprios",
+      "phase": "M4",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G5"
+      ],
+      "dependencyIds": [
+        "LOS-008",
+        "LOS-012",
+        "LOS-014",
+        "LOS-018",
+        "LOS-019"
+      ],
+      "description": "Demonstrar que uma instalação existente recebe melhorias pelo repositório de pacotes. Verificar o conjunto completo após a atualização e preservar as preferências do usuário.",
+      "acceptance": [
+        "Atualizar ao menos um pacote próprio entre duas versões identificadas.",
+        "Executar a atualização completa da base conforme a política da distro.",
+        "Reiniciar e conferir boot, sessão, serviços, zram e configurações pessoais.",
+        "Registrar versões anteriores e posteriores e o conjunto de repositórios utilizado."
+      ],
+      "evidenceRequired": [
+        "Logs do pacman e manifests antes e depois da atualização.",
+        "Checklist de regressão e reboot da instalação atualizada."
+      ],
+      "area": "updates",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-021",
+      "title": "Validar recuperação de uma atualização com regressão de boot ou desktop",
+      "phase": "M4",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G5"
+      ],
+      "dependencyIds": [
+        "LOS-020"
+      ],
+      "description": "Exercitar em VM o retorno a um estado funcional após uma regressão controlada. Verificar a coerência entre snapshot, banco de pacotes, kernel, módulos, initramfs e arquivos EFI.",
+      "acceptance": [
+        "Provocar uma falha reversível documentada em uma cópia descartável do sistema.",
+        "Recuperar o sistema pelo procedimento publicado e reiniciar normalmente.",
+        "Conferir que os componentes de boot e os pacotes correspondem ao estado restaurado.",
+        "Documentar como executar a recuperação quando a sessão gráfica não inicia."
+      ],
+      "evidenceRequired": [
+        "Log da falha introduzida e de cada passo da recuperação.",
+        "Manifestos e checklist de boot e desktop após a restauração."
+      ],
+      "area": "recovery",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-022",
+      "title": "Validar backup e restauração de dados pessoais antes da migração",
+      "phase": "M4",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G5"
+      ],
+      "dependencyIds": [
+        "LOS-012"
+      ],
+      "description": "Definir um procedimento de cópia independente do disco do sistema e demonstrar restauração com dados de teste. A execução com dados reais do mantenedor fica para a fase autorizada de migração.",
+      "acceptance": [
+        "Definir quais dados e configurações entram no backup e onde será guardada a cópia independente.",
+        "Restaurar dados de teste em ambiente vazio e conferir conteúdo, permissões e hashes.",
+        "Diferenciar snapshot do sistema de cópia recuperável após perda do disco.",
+        "Documentar o procedimento de verificação e a etapa futura de backup real antes de substituir o sistema principal."
+      ],
+      "evidenceRequired": [
+        "Procedimento versionado de backup e restauração.",
+        "Registro de restauração de dados de teste com hashes comparados."
+      ],
+      "area": "backup",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-023",
+      "title": "Validar interrupções, locks e falhas de atualização do repositório",
+      "phase": "M4",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G5"
+      ],
+      "dependencyIds": [
+        "LOS-008",
+        "LOS-020",
+        "LOS-021"
+      ],
+      "description": "Exercitar falhas materiais do caminho de atualização em ambiente descartável. Verificar tratamento de lock, espaço insuficiente, assinatura inválida e indisponibilidade da origem.",
+      "acceptance": [
+        "Executar a matriz de falhas sem remover locks ativos ou desabilitar a validação de assinaturas.",
+        "Verificar mensagens, códigos de saída e estado resultante dos pacotes.",
+        "Demonstrar a recuperação apropriada após interrupção ou origem indisponível.",
+        "Registrar limites de recuperação e evitar promessas de atomicidade que o caminho utilizado não oferece."
+      ],
+      "evidenceRequired": [
+        "Logs da matriz de falhas e estado do banco de pacotes.",
+        "Evidência de recuperação e reboot após os cenários aplicáveis."
+      ],
+      "area": "updates",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-024",
+      "title": "Validar a pipeline de release da ISO e a custódia das assinaturas",
+      "phase": "M5",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G6"
+      ],
+      "dependencyIds": [
+        "LOS-004",
+        "LOS-008",
+        "LOS-009"
+      ],
+      "description": "Auditar e executar o fluxo de release existente com permissões e entradas definidas. Separar as chaves de pacotes, artefatos e boot, mantendo a publicação condicionada às verificações necessárias.",
+      "acceptance": [
+        "Verificar triggers, dependências de jobs e ambiente de build realmente disponível.",
+        "Gerar ISO, assinaturas, checksums e manifests por um fluxo rastreável.",
+        "Falhar claramente se faltarem chaves, endpoint ou artefatos necessários à publicação.",
+        "Conferir o limite vigente de assets e definir hospedagem coerente com o tamanho da ISO.",
+        "Manter credenciais fora do código e dos logs e registrar somente fingerprints públicas."
+      ],
+      "evidenceRequired": [
+        "URL da execução do workflow e permissões revisadas.",
+        "Lista de artefatos produzidos e resultados de verificação das assinaturas."
+      ],
+      "area": "release",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-025",
+      "title": "Revisar privilégios e superfícies de escrita dos componentes próprios",
+      "phase": "M5",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G6"
+      ],
+      "dependencyIds": [
+        "LOS-002",
+        "LOS-006",
+        "LOS-011",
+        "LOS-019"
+      ],
+      "description": "Revisar a fronteira de privilégios nos scripts, instalador e ferramentas da distro. Corrigir achados reproduzíveis e manter diagnósticos e interfaces comuns executados como usuário regular.",
+      "acceptance": [
+        "Identificar operações privilegiadas, seus pontos de autorização e entradas aceitas.",
+        "Testar entradas inválidas, caminhos inesperados e falhas de permissão nas operações relevantes.",
+        "Conferir arquivos instalados, permissões, credenciais temporárias e ausência de segredos distribuídos.",
+        "Documentar achados, correções e riscos residuais vinculados à revisão avaliada."
+      ],
+      "evidenceRequired": [
+        "Relatório de revisão com arquivos e commit examinados.",
+        "Testes ou reproduções dos achados materiais e evidência das correções."
+      ],
+      "area": "security",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-026",
+      "title": "Validar CI, testes de regressão e proteção da publicação",
+      "phase": "M5",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G6"
+      ],
+      "dependencyIds": [
+        "LOS-005",
+        "LOS-019",
+        "LOS-024"
+      ],
+      "description": "Verificar se a automação detecta falhas reais e se resultados de teste correspondem ao código e à ISO avaliados. Exercitar uma falha controlada para eliminar sucesso aparente em etapas incompletas.",
+      "acceptance": [
+        "Executar verificações de scripts, manifests, pacotes, ferramenta Rust e caminhos de integração relevantes.",
+        "Demonstrar que uma falha controlada interrompe a etapa dependente e impede publicação indevida.",
+        "Fixar dependências de workflows e restringir credenciais ao mínimo necessário.",
+        "Separar testes de pull requests de jobs com assinatura ou publicação e conservar evidências identificáveis."
+      ],
+      "evidenceRequired": [
+        "Execuções CI de sucesso e da falha controlada.",
+        "Revisão dos workflows e vínculo entre commit, candidato e resultados."
+      ],
+      "area": "ci",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-027",
+      "title": "Publicar e verificar uma release candidate rastreável",
+      "phase": "M5",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G6"
+      ],
+      "dependencyIds": [
+        "LOS-009",
+        "LOS-013",
+        "LOS-014",
+        "LOS-015",
+        "LOS-016",
+        "LOS-017",
+        "LOS-018",
+        "LOS-019",
+        "LOS-020",
+        "LOS-021",
+        "LOS-022",
+        "LOS-023",
+        "LOS-024",
+        "LOS-025",
+        "LOS-026"
+      ],
+      "description": "Disponibilizar uma candidata à instalação com limitações declaradas. Conferir o material publicado do ponto de vista de quem fará o download, sem anunciar prontidão física ou uso diário ainda não testados.",
+      "acceptance": [
+        "Publicar a candidata com versão, commit, hash da ISO, checksums, assinaturas e notas coerentes.",
+        "Baixar novamente os artefatos e verificar integridade e assinatura usando as instruções públicas.",
+        "Disponibilizar manifests, fontes e informações de licenciamento dos componentes distribuídos.",
+        "Vincular relatórios de VM e registrar explicitamente os testes de hardware e uso diário ainda pendentes."
+      ],
+      "evidenceRequired": [
+        "URL da release candidate e identificação completa da ISO.",
+        "Log de verificação dos downloads e links dos relatórios de validação associados."
+      ],
+      "area": "release",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-028",
+      "title": "Registrar a máquina alvo e preparar a validação física futura",
+      "phase": "M6",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G7"
+      ],
+      "dependencyIds": [
+        "LOS-002",
+        "LOS-027"
+      ],
+      "description": "Preparar a fase física para Ryzen 5 4600G, 16 GB de RAM e Radeon RX 580 8 GB. Não há acesso a esse PC nesta etapa; os campos adicionais e o plano de teste serão confirmados quando a máquina estiver disponível.",
+      "acceptance": [
+        "Confirmar CPU, GPU e RAM e registrar modelos de discos, monitores e periféricos necessários.",
+        "Definir um ambiente de teste reversível antes de substituir o sistema principal.",
+        "Confirmar backup e meios de recuperação antes de qualquer instalação física autorizada.",
+        "Publicar somente dados técnicos necessários, omitindo seriais, endereços e outros identificadores pessoais."
+      ],
+      "evidenceRequired": [
+        "Ficha de hardware confirmada pelo mantenedor e plano de teste aprovado.",
+        "Referência à candidata escolhida e ao procedimento de recuperação disponível."
+      ],
+      "area": "hardware",
+      "kind": "planning",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-029",
+      "title": "Validar RX 580, aceleração gráfica, Vulkan e monitores no PC alvo",
+      "phase": "M6",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G7"
+      ],
+      "dependencyIds": [
+        "LOS-014",
+        "LOS-017",
+        "LOS-027",
+        "LOS-028"
+      ],
+      "description": "Executar a validação física da pilha gráfica na Radeon RX 580 8 GB e nos monitores reais. Registrar desempenho e limitações sem extrapolar resultados obtidos em GPU virtual.",
+      "acceptance": [
+        "Confirmar driver, firmware, renderização acelerada e Vulkan no hardware alvo.",
+        "Testar resoluções, taxas, escala e múltiplos monitores que o mantenedor utilizará.",
+        "Exercitar aplicações e jogos de referência e registrar frametimes e estabilidade.",
+        "Investigar resets, artefatos ou falhas reproduzíveis e vincular correções a novas evidências."
+      ],
+      "evidenceRequired": [
+        "Versões da pilha gráfica e identificação sanitizada da máquina.",
+        "Relatório dos cenários gráficos, métricas e logs de falhas ou sucesso."
+      ],
+      "area": "graphics",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-030",
+      "title": "Validar periféricos, áudio, rede e armazenamento físicos",
+      "phase": "M6",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G7"
+      ],
+      "dependencyIds": [
+        "LOS-015",
+        "LOS-016",
+        "LOS-017",
+        "LOS-027",
+        "LOS-028"
+      ],
+      "description": "Testar os dispositivos realmente usados pelo mantenedor. Recursos não presentes devem ser marcados como não aplicáveis com justificativa, sem serem registrados como testes aprovados.",
+      "acceptance": [
+        "Validar interfaces de rede, reprodução e captura de áudio e dispositivos USB necessários.",
+        "Testar Bluetooth, controles e outros periféricos quando fizerem parte do uso previsto.",
+        "Verificar montagem, desmontagem, permissões e cópia de dados em armazenamento de teste.",
+        "Registrar hotplug, reconexão e reinicialização com os dispositivos conectados."
+      ],
+      "evidenceRequired": [
+        "Matriz de periféricos com resultado e indicação justificada de itens não aplicáveis.",
+        "Logs e registros dos fluxos de conexão, áudio, rede e armazenamento."
+      ],
+      "area": "hardware",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-031",
+      "title": "Validar suspensão, retomada e estabilidade prolongada no hardware alvo",
+      "phase": "M6",
+      "priority": "P1",
+      "required": true,
+      "gateIds": [
+        "G7"
+      ],
+      "dependencyIds": [
+        "LOS-018",
+        "LOS-027",
+        "LOS-028",
+        "LOS-029",
+        "LOS-030"
+      ],
+      "description": "Verificar o comportamento do sistema físico ao longo de sessões e ciclos de energia. A hibernação só integra a promessa da release se houver suporte configurado e teste correspondente.",
+      "acceptance": [
+        "Executar ao menos dez ciclos de suspensão e retomada com os periféricos usados.",
+        "Testar reinicialização e desligamento após carga de desktop e gráficos.",
+        "Registrar uso de memória, temperaturas e erros de kernel durante sessões prolongadas.",
+        "Classificar falhas bloqueadoras e revalidar os cenários afetados após correções."
+      ],
+      "evidenceRequired": [
+        "Diário de ciclos e sessões com versões, datas e resultados.",
+        "Logs sanitizados de kernel e serviços e relatório das métricas observadas."
+      ],
+      "area": "stability",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-032",
+      "title": "Confirmar aplicativos essenciais e validar a migração do fluxo pessoal",
+      "phase": "M6",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G8"
+      ],
+      "dependencyIds": [
+        "LOS-017",
+        "LOS-022",
+        "LOS-027",
+        "LOS-028",
+        "LOS-029",
+        "LOS-030"
+      ],
+      "description": "Definir com o mantenedor a lista de aplicativos e fluxos indispensáveis, incluindo Fortnite. Preparar a migração de configurações e dados com verificações de restauração antes do uso principal.",
+      "acceptance": [
+        "Confirmar a lista de aplicativos, contas, arquivos e periféricos indispensáveis.",
+        "Definir e executar um fluxo de aceite por aplicativo na candidata instalada.",
+        "Validar restauração dos dados e configurações necessários sem expor informações pessoais.",
+        "Registrar alternativas apenas quando aceitas pelo mantenedor e manter requisitos não atendidos como pendentes."
+      ],
+      "evidenceRequired": [
+        "Matriz de aplicativos essenciais aprovada pelo mantenedor.",
+        "Resultados dos fluxos e da restauração de dados com referências sanitizadas."
+      ],
+      "area": "daily-use",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-033",
+      "title": "Verificar e integrar o caminho EAC compatível com a candidata",
+      "phase": "M6",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G8"
+      ],
+      "dependencyIds": [
+        "LOS-002",
+        "LOS-004",
+        "LOS-024",
+        "LOS-025",
+        "LOS-027",
+        "LOS-028"
+      ],
+      "description": "Auditar o perfil EAC entregue e confirmar os requisitos oficiais vigentes da Epic e do CachyOS. Preparar uma integração verificável preservando a cadeia assinada; esta tarefa não comprova execução do Fortnite.",
+      "acceptance": [
+        "Registrar as fontes oficiais consultadas, data e requisitos de kernel, módulos, boot e firmware.",
+        "Verificar a compatibilidade do hardware alvo e os pacotes assinados necessários.",
+        "Preservar assinaturas reconhecidas e separar a assinatura pacman/ISO da cadeia de boot.",
+        "Documentar instalação, diagnóstico e retorno ao perfil normal, com alterações de firmware autorizadas pelo mantenedor.",
+        "Classificar explicitamente requisitos ou componentes ainda indisponíveis."
+      ],
+      "evidenceRequired": [
+        "Relatório técnico vinculado às fontes oficiais e à candidata.",
+        "Manifesto de componentes assinados e resultados dos diagnósticos de configuração."
+      ],
+      "area": "gaming",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-034",
+      "title": "Validar Fortnite real no perfil EAC e no hardware alvo",
+      "phase": "M6",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G8"
+      ],
+      "dependencyIds": [
+        "LOS-029",
+        "LOS-030",
+        "LOS-032",
+        "LOS-033"
+      ],
+      "description": "Executar o jogo real com o caminho oficialmente suportado na candidata instalada. Separar inicialização do launcher, aceitação pelo anticheat e sessões efetivas de jogo.",
+      "acceptance": [
+        "Registrar versões do jogo, launcher, runtime, kernel e componentes de boot avaliados.",
+        "Confirmar os diagnósticos EAC e executar sessões reais nos modos oficialmente suportados.",
+        "Repetir o teste após reinicialização e registrar desconexões, falhas, estabilidade e desempenho.",
+        "Manter limitações, como modos não suportados oficialmente, explícitas e sem promessa de compatibilidade permanente."
+      ],
+      "evidenceRequired": [
+        "Relatório sanitizado das sessões, datas e identificadores da candidata.",
+        "Resultados de diagnóstico e registros de comportamento e desempenho durante o jogo."
+      ],
+      "area": "gaming",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-035",
+      "title": "Concluir quatorze dias de uso controlado e aceitar a migração principal",
+      "phase": "M6",
+      "priority": "P0",
+      "required": true,
+      "gateIds": [
+        "G8"
+      ],
+      "dependencyIds": [
+        "LOS-013",
+        "LOS-014",
+        "LOS-015",
+        "LOS-016",
+        "LOS-017",
+        "LOS-018",
+        "LOS-019",
+        "LOS-020",
+        "LOS-021",
+        "LOS-022",
+        "LOS-023",
+        "LOS-027",
+        "LOS-028",
+        "LOS-029",
+        "LOS-030",
+        "LOS-031",
+        "LOS-032",
+        "LOS-033",
+        "LOS-034"
+      ],
+      "description": "Conduzir uma fase futura de uso real por quatorze dias distintos, com backup e recuperação disponíveis. A aceitação é vinculada ao escopo e à candidata registrados, não uma garantia de ausência permanente de defeitos.",
+      "acceptance": [
+        "Iniciar a avaliação após a aprovação dos gates anteriores aplicáveis e dos fluxos essenciais.",
+        "Registrar quatorze dias de uso efetivo, incluindo pelo menos dois ciclos completos de atualização e incidentes encontrados.",
+        "Revalidar os gates afetados por mudanças materiais da candidata durante o período.",
+        "Resolver os incidentes bloqueadores e confirmar restauração e recuperação disponíveis.",
+        "Obter a aceitação explícita do mantenedor para migrar seu sistema principal e registrar a versão aceita."
+      ],
+      "evidenceRequired": [
+        "Diário público sanitizado do período, vinculado à candidata e às atualizações.",
+        "Relatório final sem bloqueadores abertos e referência à aceitação do mantenedor."
+      ],
+      "area": "daily-use",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-036",
+      "title": "Auditar capacidades e interfaces atuais do Unify para a integração futura",
+      "phase": "M7",
+      "priority": "P2",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-002"
+      ],
+      "description": "Reavaliar Personed/Unify na revisão escolhida antes de integrar funcionalidades. O Unify permanece um projeto independente e sua interface gráfica futura não bloqueia a primeira aceitação de uso diário da distro.",
+      "acceptance": [
+        "Registrar commit, dependências, licenciamento e contratos realmente disponíveis no Unify.",
+        "Separar inventário somente leitura de operações de instalação, atualização e remoção efetivamente implementadas.",
+        "Identificar o contrato de integração compatível com a distro e o escopo inicial.",
+        "Atualizar a documentação sem declarar capacidades baseadas apenas no roadmap upstream."
+      ],
+      "evidenceRequired": [
+        "Relatório de auditoria com links para a revisão do Unify.",
+        "Matriz de capacidades e tarefas upstream necessárias."
+      ],
+      "area": "unify",
+      "kind": "planning",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-037",
+      "title": "Empacotar e validar a integração disponível do Unify",
+      "phase": "M7",
+      "priority": "P2",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-008",
+        "LOS-019",
+        "LOS-036"
+      ],
+      "description": "Preparar o pacote da revisão auditada do Unify e testar as capacidades disponíveis. Manter a ferramenta distroctl dedicada ao diagnóstico do sistema e preservar o desenvolvimento upstream independente.",
+      "acceptance": [
+        "Construir um PKGBUILD com fonte fixada e dependências verificadas.",
+        "Testar instalação, execução, atualização e remoção do pacote em ambiente descartável.",
+        "Validar inventário e saída estruturada disponíveis com dados de teste e usuário regular.",
+        "Identificar corretamente uma entrega somente CLI e evitar atalhos para interfaces inexistentes."
+      ],
+      "evidenceRequired": [
+        "PKGBUILD, pacotes e logs do ciclo de vida.",
+        "Resultados de integração vinculados ao commit do Unify."
+      ],
+      "area": "unify",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-038",
+      "title": "Adotar a interface unificada quando as operações e a GUI estiverem validadas",
+      "phase": "M7",
+      "priority": "P2",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-020",
+        "LOS-023",
+        "LOS-036",
+        "LOS-037"
+      ],
+      "description": "Integrar a futura interface gráfica do Unify como central de aplicativos quando o backend suportar os fluxos anunciados. A adoção é um marco posterior e não deve inflar a prontidão da primeira ISO principal.",
+      "acceptance": [
+        "Confirmar evidências upstream das operações oferecidas e do contrato consumido pela GUI.",
+        "Testar integração visual, autorização, proveniência das instalações e resultado por backend.",
+        "Centralizar a apresentação de atualizações respeitando locks e garantias de cada gerenciador.",
+        "Definir o responsável pela atualização do próprio Unify e validar ausência de operações concorrentes.",
+        "Publicar limites de cancelamento, recuperação e rollback e não prometer atomicidade entre provedores."
+      ],
+      "evidenceRequired": [
+        "Versão upstream aprovada e testes das operações em ambientes descartáveis.",
+        "Relatório da integração gráfica e de atualização no desktop da distro."
+      ],
+      "area": "unify",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    }
+  ]
+}

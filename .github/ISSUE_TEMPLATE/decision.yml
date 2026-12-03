@@ -1,0 +1,30 @@
+name: Decisão de escopo ou arquitetura
+description: Registrar uma mudança de requisito e seus efeitos no roadmap.
+title: '[Decisão] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema e objetivo
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta e alternativas
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Impacto nos requisitos, tarefas e critérios de prontidão
+      description: Identifique documentos, IDs LOS e gates que precisam ser reconciliados.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios para aceitar a decisão
+    validations:
+      required: true
+

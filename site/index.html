@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#10131e" />
+    <meta name="description" content="Acompanhe as tarefas, os critérios de validação e o caminho do Link OS até uma ISO pronta para uso diário." />
+    <title>Link OS — Evolução do projeto</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+    <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="icon-overview" viewBox="0 0 24 24"><path d="M3.5 3.5h7v7h-7zm10 0h7v7h-7zm-10 10h7v7h-7zm10 0h7v7h-7z" /></symbol>
+      <symbol id="icon-roadmap" viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M4 7h6m4 10h6M7 12h10" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></symbol>
+      <symbol id="icon-tasks" viewBox="0 0 24 24"><path d="m4 6 2 2 4-4m3 2h7M4 13l2 2 4-4m3 2h7M4 20h6m3 0h7" /></symbol>
+      <symbol id="icon-documents" viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7zM15 3v5h4M10 12h6m-6 4h6M4 7v14" /></symbol>
+      <symbol id="icon-github" viewBox="0 0 24 24"><path d="M8.2 20.5v-3.2c-2.4.6-3.3-1.1-3.3-1.1-.6-1.4-1.5-1.8-1.5-1.8M15.8 20.5v-3.6c0-1-.3-1.7-.7-2.1 2.6-.3 5.3-1.2 5.3-5.5a4.3 4.3 0 0 0-1.2-3 4.1 4.1 0 0 0-.1-3s-1-.3-3.3 1.1a11.4 11.4 0 0 0-6 0C7.5 3 6.5 3.3 6.5 3.3a4.1 4.1 0 0 0-.1 3 4.3 4.3 0 0 0-1.2 3c0 4.3 2.7 5.2 5.3 5.5-.4.4-.7 1.1-.7 2.1v3.6" /></symbol>
+      <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7" /></symbol>
+      <symbol id="icon-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" /></symbol>
+      <symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></symbol>
+      <symbol id="icon-alert" viewBox="0 0 24 24"><path d="m12 3 10 18H2zM12 9v5m0 3v.2" /></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></symbol>
+      <symbol id="icon-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M9 9h6v6H9z" /></symbol>
+      <symbol id="icon-box" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4" /></symbol>
+    </svg>
+
+    <aside class="sidebar" aria-label="Navegação do projeto">
+      <a class="brand" href="#visao-geral" aria-label="Link OS, início">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+        <span>Link <strong>OS</strong><small>Central do projeto</small></span>
+      </a>
+      <nav class="main-nav" aria-label="Seções">
+        <a class="nav-link is-active" href="#visao-geral" aria-current="location"><svg class="icon" aria-hidden="true"><use href="#icon-overview"></use></svg><span>Visão geral</span></a>
+        <a class="nav-link" href="#roadmap"><svg class="icon" aria-hidden="true"><use href="#icon-roadmap"></use></svg><span>Roadmap</span></a>
+        <a class="nav-link" href="#tarefas"><svg class="icon" aria-hidden="true"><use href="#icon-tasks"></use></svg><span>Tarefas</span><span id="nav-task-count" class="nav-count" aria-label="Total de tarefas">—</span></a>
+        <a class="nav-link" href="#documentacao"><svg class="icon" aria-hidden="true"><use href="#icon-documents"></use></svg><span>Documentação</span></a>
+      </nav>
+      <div class="sidebar-note">
+        <span class="eyebrow">A base do projeto</span>
+        <p>Arch Linux<br /><span>Hyprland + Caelestia</span></p>
+        <span class="development-label">Em desenvolvimento</span>
+      </div>
+      <a class="sidebar-repo" href="https://github.com/Personed/Link-OS" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#icon-github"></use></svg><span>Personed / Link-OS<span class="sr-only"> (abre em nova aba)</span></span></a>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumb">Link OS <span aria-hidden="true">/</span> <strong>Evolução</strong></div>
+        <div class="sync-summary"><svg class="icon" aria-hidden="true"><use href="#icon-clock"></use></svg><span id="sync-short">Carregando acompanhamento</span></div>
+      </header>
+
+      <main id="conteudo">
+        <section id="visao-geral" class="overview-section" aria-labelledby="page-title">
+          <div class="page-heading">
+            <div><p class="eyebrow">Uma visão clara do que falta</p><h1 id="page-title">Evolução do projeto</h1></div>
+            <a class="button button-secondary" href="https://github.com/Personed/Link-OS/issues" target="_blank" rel="noopener noreferrer"><svg class="icon" aria-hidden="true"><use href="#icon-github"></use></svg>Ver issues<span class="sr-only"> (abre em nova aba)</span></a>
+          </div>
+
+          <div id="data-status" class="data-notice" role="status" aria-live="polite"><span>Consultando o último retrato do projeto…</span></div>
+          <noscript><div class="data-notice is-error">Ative JavaScript para visualizar os indicadores e filtros. As <a href="https://github.com/Personed/Link-OS/issues">issues</a> e a <a href="https://github.com/Personed/Link-OS/tree/main/docs">documentação</a> continuam disponíveis no GitHub.</div></noscript>
+
+          <div class="hero-panel">
+            <div class="hero-copy">
+              <span id="project-status" class="status-badge status-pending">Aguardando dados</span>
+              <h2>Do primeiro boot<br />ao uso diário.</h2>
+              <p id="project-description">Cada etapa aproxima o Link OS de uma ISO pronta para ser seu sistema principal. Aqui, progresso vem acompanhado de evidência.</p>
+              <div class="hero-footnote"><span class="mini-line" aria-hidden="true"></span><span id="implementation-note">A conclusão será conferida na implementação publicada.</span></div>
+            </div>
+            <div class="readiness-panel">
+              <div id="readiness-ring" class="readiness-ring" role="img" aria-label="Prontidão ainda não carregada" style="--progress: 0deg">
+                <div class="readiness-ring-inner"><span id="readiness-percentage">—</span><span>comprovado</span></div>
+              </div>
+              <div class="readiness-copy"><h3>Prontidão para uso principal</h3><p id="readiness-count">Aguardando critérios de validação</p><a class="text-link" href="#criterios">Entender os critérios</a></div>
+            </div>
+          </div>
+
+          <div class="metrics-grid" aria-label="Indicadores das tarefas">
+            <article class="metric"><div class="metric-heading"><span>Tarefas entregues</span><svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg></div><p><strong id="metric-completed">—</strong><span id="metric-total"></span></p><small>Issues concluídas no escopo</small></article>
+            <article class="metric"><div class="metric-heading"><span>Com evidência</span><svg class="icon" aria-hidden="true"><use href="#icon-documents"></use></svg></div><p><strong id="metric-verified">—</strong></p><small>Validação registrada</small></article>
+            <article class="metric"><div class="metric-heading"><span>Em andamento</span><svg class="icon" aria-hidden="true"><use href="#icon-clock"></use></svg></div><p><strong id="metric-progress">—</strong></p><small>Trabalho em execução</small></article>
+            <article class="metric"><div class="metric-heading"><span>Bloqueadas</span><svg class="icon" aria-hidden="true"><use href="#icon-alert"></use></svg></div><p><strong id="metric-blocked">—</strong></p><small>Dependências a resolver</small></article>
+          </div>
+
+          <div class="overview-detail-grid">
+            <article class="next-action panel"><div class="panel-label"><span class="accent-bar" aria-hidden="true"></span>Próximo passo</div><span id="next-task-id" class="task-id"></span><h3 id="next-action-title">Aguardando a lista de tarefas</h3><p id="next-action-description">O próximo passo será indicado a partir do estado publicado.</p><div id="next-action-link"></div></article>
+            <article class="artifact-panel panel"><div class="panel-label"><svg class="icon" aria-hidden="true"><use href="#icon-box"></use></svg>Construção e distribuição</div><div class="artifact-row"><div><span class="field-label">Build da ISO</span><p id="build-status">Aguardando dados</p></div><span id="build-badge" class="status-badge status-pending">Não aferido</span></div><div id="build-link"></div><div class="artifact-row release-row"><div><span class="field-label">Release da ISO</span><p id="release-status">Aguardando dados</p></div></div><div id="release-link"></div><p class="small-note">A publicação deste painel não comprova a construção ou o funcionamento da ISO.</p></article>
+          </div>
+        </section>
+
+        <section id="roadmap" class="section" aria-labelledby="roadmap-title">
+          <div class="section-heading"><div><p class="eyebrow">O caminho até a primeira versão</p><h2 id="roadmap-title">Roadmap</h2></div><span class="section-caption">Etapas orientadas por critérios de aceite</span></div>
+          <div id="milestones" class="milestone-grid"><p class="loading-placeholder">As etapas serão exibidas após carregar os dados.</p></div>
+        </section>
+
+        <section id="criterios" class="section" aria-labelledby="criteria-title">
+          <div class="section-heading"><div><p class="eyebrow">O que significa estar pronto</p><h2 id="criteria-title">Critérios de validação</h2></div><span id="gate-summary" class="section-caption">Aguardando evidências</span></div>
+          <p class="section-intro">Encerrar uma tarefa registra uma entrega. Um critério só é aprovado com evidência vinculada à versão, ao ambiente e ao teste realizado.</p>
+          <p id="release-blockers-notice" class="release-blockers-notice" hidden></p>
+          <div id="gates" class="gates-grid"><p class="loading-placeholder">Os critérios serão exibidos após carregar os dados.</p></div>
+          <article class="hardware-panel"><div class="hardware-label"><svg class="icon" aria-hidden="true"><use href="#icon-chip"></use></svg><div><h3>Hardware de referência futuro</h3><p id="hardware-scope">Aguardando definição do ambiente de testes.</p></div></div><div id="hardware-specs" class="hardware-specs"></div></article>
+        </section>
+
+        <section id="tarefas" class="section" aria-labelledby="tasks-title">
+          <div class="section-heading"><div><p class="eyebrow">Do planejamento à evidência</p><h2 id="tasks-title">Lista de tarefas</h2></div><a class="text-link" href="https://github.com/Personed/Link-OS/issues" target="_blank" rel="noopener noreferrer">Gerenciar no GitHub<span class="sr-only"> (abre em nova aba)</span></a></div>
+          <form id="task-filters" class="task-filters" role="search" aria-label="Filtrar tarefas">
+            <div class="search-field"><label for="task-search">Buscar tarefas e issues</label><div class="input-with-icon"><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><input id="task-search" type="search" autocomplete="off" placeholder="Título, número ou etapa" /></div></div>
+            <div class="select-field"><label for="filter-phase">Etapa</label><select id="filter-phase"><option value="">Todas as etapas</option></select></div>
+            <div class="select-field"><label for="filter-status">Situação</label><select id="filter-status"><option value="">Todas as situações</option><option value="todo">A fazer</option><option value="in_progress">Em andamento</option><option value="blocked">Bloqueadas</option><option value="awaiting_validation">Aguardando validação</option><option value="verified">Validadas</option><option value="cancelled">Canceladas</option></select></div>
+            <div class="select-field"><label for="filter-priority">Prioridade</label><select id="filter-priority"><option value="">Todas</option><option value="P0">P0 · Essencial</option><option value="P1">P1 · Importante</option><option value="P2">P2 · Evolução</option></select></div>
+          </form>
+          <div class="task-list-heading"><p id="task-result-count" role="status" aria-live="polite">Carregando tarefas…</p><button id="reset-filters" class="text-button" type="button" disabled>Limpar filtros</button></div>
+          <div class="task-column-head" aria-hidden="true"><span>Tarefa</span><span>Etapa</span><span>Prioridade</span><span>Situação</span></div>
+          <div id="task-list" class="task-list"></div>
+          <div id="task-empty" class="empty-state" hidden><svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><h3>Nenhuma tarefa do catálogo encontrada</h3><p>Experimente outra busca ou limpe os filtros para ver todas as tarefas do roadmap.</p></div>
+          <div id="additional-issues-section" class="additional-issues-panel" hidden aria-labelledby="additional-issues-title">
+            <div class="additional-issues-heading"><div><h3 id="additional-issues-title">Issues fora do catálogo</h3><p id="additional-issues-summary"></p></div><div class="additional-state-filter"><label for="additional-filter-state">Situação das issues adicionais</label><select id="additional-filter-state"><option value="">Todas</option><option value="open">Abertas</option><option value="closed">Encerradas</option></select></div></div>
+            <p class="additional-issues-description">A busca por título ou número também vale para estas issues. Os filtros de etapa, prioridade e situação acima se aplicam às tarefas do catálogo.</p>
+            <p id="additional-blockers-note" class="additional-blockers-note" hidden></p>
+            <p id="additional-result-count" class="additional-result-count" role="status" aria-live="polite"></p>
+            <ul id="additional-issues-list" class="additional-issues-list"></ul>
+            <p id="additional-issues-empty" class="additional-issues-empty" hidden>Nenhuma issue adicional corresponde à busca e à situação selecionadas.</p>
+            <p class="small-note">Uma issue encerrada representa uma decisão de acompanhamento. A prontidão da ISO continua dependendo das evidências dos critérios de validação.</p>
+          </div>
+        </section>
+
+        <section id="documentacao" class="section" aria-labelledby="documents-title">
+          <div class="section-heading"><div><p class="eyebrow">As decisões por trás do sistema</p><h2 id="documents-title">Documentação</h2></div><span class="section-caption">Versões acompanhadas no repositório</span></div>
+          <div id="documents" class="documents-grid"><p class="loading-placeholder">Os documentos serão exibidos após carregar os dados.</p></div>
+        </section>
+
+        <footer class="page-footer"><p><span class="footer-brand">Link OS</span> Construído com progresso verificável.</p><p id="footer-sync">Fonte: GitHub Issues e evidências do repositório.</p></footer>
+      </main>
+    </div>
+  </body>
+</html>

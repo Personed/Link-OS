@@ -1,0 +1,33 @@
+name: Project checks
+
+on:
+  pull_request:
+    paths:
+      - 'project/**'
+      - 'site/**'
+      - 'scripts/project.py'
+      - 'tests/project/**'
+      - 'docs/planning/**'
+      - '.github/workflows/project-*.yml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check catalog, readiness and JavaScript
+        run: |
+          python3 scripts/project.py validate
+          python3 -m unittest discover -s tests/project -v
+          node --check site/app.js
+      - name: Check static output without credentials
+        run: python3 scripts/project.py build --offline --output dist
+

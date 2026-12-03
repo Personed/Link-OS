@@ -1,0 +1,41 @@
+name: Falha ou regressão
+description: Registrar um problema reproduzível na distro, ISO ou painel.
+title: '[Falha] '
+body:
+  - type: markdown
+    attributes:
+      value: 'Inclua resultados reais. Não publique senhas, chaves, números de série ou logs pessoais.'
+  - type: input
+    id: version
+    attributes:
+      label: Versão, commit e SHA-256 da ISO
+      description: Para falhas do painel, indique o commit ou a data exibida no site.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Ambiente
+      description: VM ou hardware; firmware, kernel e componentes relevantes.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Como reproduzir
+      description: Passos, resultado esperado e resultado observado.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidências
+      description: URLs dos logs revisados, imagens ou execução do CI.
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impacto e recuperação
+      description: O que deixou de funcionar e como voltou a um estado utilizável.
+    validations:
+      required: true
+
