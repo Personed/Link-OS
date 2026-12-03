@@ -23,22 +23,10 @@ if [[ $mode == production ]]; then
 fi
 url=${DISTRO_REPO_URL:-http://10.0.2.2:8080/$DISTRO_ARCH}
 check_repo_url "$mode" "$url"
-require_arch
-[[ $EUID != 0 ]] || die 'execute makepkg como usuário sem privilégios'
-need makepkg cargo gpg flock python3 pacman
-if [[ $own_only == false ]]; then
-    need sudo pacman-key pacman-conf sha256sum
-    sudo -n true || die 'o build completo requer sudo sem senha no ambiente Arch descartável'
-    [[ $(pacman-conf --repo-list) == $'core\nextra' ]] ||
-        die 'configure o builder descartável com scripts/arch-snapshot (somente core e extra)'
-    snapshot_server=$(arch_snapshot_server)
-    for repository in core extra; do
-        server=${snapshot_server//\$repo/$repository}
-        server=${server//\$arch/$DISTRO_ARCH}
-        [[ $(pacman-conf --repo "$repository" Server) == "$server" ]] ||
-            die "configure $repository para o snapshot $ARCH_SNAPSHOT_DATE com scripts/arch-snapshot"
-    done
-    check_arch_snapshot_databases "$(pacman-conf DBPath)"
+if $own_only; then
+    "$ROOT/scripts/build-preflight" packages --own-only
+else
+    "$ROOT/scripts/build-preflight" packages
     export PACMAN=/usr/bin/pacman
 fi
 

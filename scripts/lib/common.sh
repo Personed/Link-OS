@@ -23,6 +23,15 @@ require_arch() {
         die "execute em Arch Linux $DISTRO_ARCH"
 }
 
+set_iso_namespace_command() {
+    if (( EUID == 0 )); then
+        run_arch=(unshare --mount --propagation private --)
+    else
+        # Pacman --sysroot e as montagens compartilham os mapeamentos do build.
+        run_arch=(unshare --map-auto --map-root-user --setuid 0 --setgid 0 --mount --propagation private --)
+    fi
+}
+
 arch_snapshot_server() {
     printf 'https://archive.archlinux.org/repos/%s/$repo/os/$arch\n' "$ARCH_SNAPSHOT_DATE"
 }

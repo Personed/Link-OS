@@ -2,12 +2,13 @@
 
 A construção completa usa um ambiente Arch Linux x86_64 limpo e descartável. O script de pacotes instala dependências de compilação no builder. Use uma VM recém-criada ou restaure uma imagem limpa entre builds completos. O passo de ISO precisa de um namespace privado de montagem capaz de executar `pacstrap`, preparar o airootfs e rodar o archiso.
 
-## Preparar o ambiente Arch
+## Preparar a VM Arch
 
-Os builds completos usam o snapshot de `core` e `extra` em
-[`manifests/arch-snapshot.conf`](../manifests/arch-snapshot.conf). Prepare o
-pacman e instale as ferramentas a partir desse snapshot em uma VM nova ou
-restaurada:
+Crie uma VM Arch Linux x86_64 descartável com uma conta comum de build.
+Para o runner de release, reserve pelo menos 80 GiB livres para cache,
+pacotes e imagens. No checkout da revisão que será construída, configure
+o pacman com o snapshot de `core` e `extra` e instale as ferramentas.
+[`manifests/arch-snapshot.conf`](../manifests/arch-snapshot.conf)
 
 ```bash
 sudo pacman-key --init
@@ -17,13 +18,12 @@ scripts/arch-snapshot > work/pacman-build.conf
 sudo install -m 0644 work/pacman-build.conf /etc/pacman.conf
 sudo pacman -Syy
 scripts/arch-snapshot --check-db "$(pacman-conf DBPath)"
-sudo pacman -Suu --needed base-devel rust git curl gnupg python openssl \
-    arch-install-scripts dosfstools libisoburn squashfs-tools mtools libarchive
+sudo pacman -Suu --needed base-devel archlinux-keyring rust git curl gnupg python openssl \
+    arch-install-scripts dosfstools libisoburn squashfs-tools mtools libarchive sudo util-linux
 ```
 
 A sincronização acima pode rebaixar pacotes para as versões do snapshot. Use
-esse procedimento somente no builder descartável. O runner Arch de release
-precisa da mesma configuração antes dos jobs de pacotes e ISO.
+esse procedimento somente no builder descartável.
 
 Use uma conta normal para executar `makepkg`, `repo-add` e GnuPG. O build
 completo usa `sudo -n` nessa VM para instalar dependências oficiais e pacotes
@@ -31,7 +31,31 @@ externos intermediários. Ele confere os servidores e os hashes dos bancos
 antes de resolver as dependências. A chave temporária fica em um keyring
 separado que exige assinaturas para arquivos locais. [ArchWiki sobre ambientes limpos](https://wiki.archlinux.org/title/DeveloperWiki:Building_in_a_clean_chroot)
 
-O build da ISO tenta primeiro execução a partir da conta normal com namespaces de usuário e montagem e mapeamentos `subuid`/`subgid`. Se o executor não disponibilizar esses recursos, use `sudo scripts/build-iso` na VM Arch com `CAP_SYS_ADMIN`. O script cria um namespace de montagem privado também no caminho root. Um Docker rootless pode executar `makepkg` e `repo-add`. Antes de usá-lo para archiso, verifique as capacidades de montagem e as ferramentas de imagem. [Manual mkarchiso](https://man.archlinux.org/man/archiso/mkarchiso.1)
+## Conferir o ambiente antes do build
+
+```bash
+set -o pipefail
+scripts/build-preflight packages 2>&1 | tee work/preflight-packages.log
+scripts/build-preflight repo 2>&1 | tee work/preflight-repo.log
+scripts/build-preflight iso 2>&1 | tee work/preflight-iso.log
+```
+
+O preflight informa sistema, kernel, arquitetura, UID, espaço livre e
+versões das ferramentas instaladas. A etapa de pacotes completos verifica
+`sudo -n`, os servidores oficiais e os hashes dos bancos. Para um ensaio
+apenas dos pacotes próprios, use `scripts/build-preflight packages --own-only`.
+As etapas de pacotes e assinatura rodam com uma conta comum.
+
+Para a ISO, a sonda faz montagens temporárias de `tmpfs` e bind no
+mesmo tipo de namespace privado usado pelo build. A conta comum precisa
+de namespaces de usuário e mapeamentos `subuid` e `subgid`. Se esse
+caminho falhar, teste `sudo -n scripts/build-preflight iso` na VM e
+execute `sudo scripts/build-iso` com `CAP_SYS_ADMIN`. Para inspecionar
+um volume de saída separado, passe o diretório como segundo argumento do
+preflight de ISO. As etapas completas executam suas sondas também quando
+chamadas diretamente. [Manual mkarchiso](https://man.archlinux.org/man/archiso/mkarchiso.1)
+
+Os resultados dos ensaios estão no [relatório da LOS-005](planning/BUILD_ENVIRONMENT_VALIDATION.md).
 
 ## Pacotes e repositório
 

@@ -10,31 +10,22 @@ existir no GitHub. O acionamento manual usa a mesma referência, por exemplo
 
 Os jobs de pacotes, assinatura do banco pacman e ISO solicitam runners
 `[self-hosted, Linux, X64, archlinux, distro-build]`. Provisione uma VM Arch
-Linux x86_64 limpa para cada job, com disco de pelo menos 80 GiB livres para
-cache, pacotes e imagens. Restrinja o grupo dos runners a este projeto e ao
-workflow de release. Use apenas referências protegidas nestas máquinas.
-
-Em uma VM descartável, use o checkout da tag que será construída para
-preparar o keyring oficial e o snapshot do Arch do build.
+Linux x86_64 limpa para cada job, seguindo a
+[preparação da VM e do snapshot](BUILD.md#preparar-a-vm-arch) no checkout
+da tag que será construída. Restrinja o grupo dos runners a este projeto
+e ao workflow de release. Use apenas referências protegidas nestas máquinas.
 
 ```bash
-sudo pacman-key --init
-sudo pacman-key --populate archlinux
-mkdir -p work
-scripts/arch-snapshot > work/pacman-build.conf
-sudo install -m 0644 work/pacman-build.conf /etc/pacman.conf
-sudo pacman -Syy
-scripts/arch-snapshot --check-db "$(pacman-conf DBPath)"
-sudo pacman -Suu --needed base-devel arch-install-scripts archlinux-keyring curl \
-    dosfstools git gnupg icu krb5 libarchive libisoburn mtools openssl python rust \
-    squashfs-tools sudo util-linux zlib
+sudo pacman -S --needed icu krb5 zlib
 ```
 
 Execute o runner como um usuário comum com `sudo` sem senha dentro dessas VMs.
 O `makepkg` precisa compilar sem privilégios e o build externo usa `sudo` para
-instalar dependências. O `mkarchiso` precisa de montagem e
-`CAP_SYS_ADMIN`. Valide `sudo -n unshare --mount --propagation private -- true`
-dentro da VM. Baixe o runner Linux x64 indicado em **Settings → Actions →
+instalar dependências. Valide `scripts/build-preflight packages` no job
+de pacotes, `scripts/build-preflight repo` no de assinatura e
+`sudo -n scripts/build-preflight iso` no de imagem. Os scripts de build
+executam as mesmas verificações e registram as versões no log do job.
+Baixe o runner Linux x64 indicado em **Settings → Actions →
 Runners → New self-hosted runner** do repositório, acrescente
 `--labels archlinux,distro-build --ephemeral` aos argumentos de `config.sh`,
 inicie `run.sh` e descarte a VM depois do job. A capacidade dessa infraestrutura

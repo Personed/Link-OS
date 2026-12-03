@@ -58,21 +58,8 @@ if ! $profile_only; then
         [[ $(build_value "$field" "$build_info") == "${!field}" ]] ||
             fail "$field ausente ou divergente em $build_info. Reconstrua os pacotes completos com o snapshot fixado."
     done
-    [[ $(uname -m) == "$DISTRO_ARCH" ]] || fail "O build exige $DISTRO_ARCH."
-    # shellcheck source=/dev/null
-    . /etc/os-release
-    [[ ${ID-} == arch ]] || fail 'Execute em um ambiente Arch Linux com pacman, arch-install-scripts, dosfstools, mtools, squashfs-tools e libisoburn.'
-    for tool in pacman pacman-conf pacman-key pacstrap gpgconf mksquashfs mkfs.fat mcopy xorriso bsdtar unshare; do
-        command -v "$tool" >/dev/null || fail "Ferramenta do build Arch ausente: $tool."
-    done
-    if (( EUID == 0 )); then
-        run_arch=(unshare --mount --propagation private --)
-    else
-        # Wrap the complete tool so pacman --sysroot and mount run in the same
-        # scoped user/mount namespaces. This also leaves the host keyring intact.
-        run_arch=(unshare --map-auto --map-root-user --setuid 0 --setgid 0 --mount --propagation private --)
-    fi
-    "${run_arch[@]}" true || fail 'Não foi possível isolar os pontos de montagem. Use Arch com user namespaces e subuid/subgid ou execute como root com CAP_SYS_ADMIN.'
+    "$root/scripts/build-preflight" iso "$output"
+    set_iso_namespace_command
 fi
 
 mkdir -p -- "$root/work/iso"
