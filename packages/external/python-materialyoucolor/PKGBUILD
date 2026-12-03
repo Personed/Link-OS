@@ -1,7 +1,7 @@
 # Adapted from AUR python-materialyoucolor at 2e90b2b2b6abfba844af4a4ddf05ad89cb27052f.
 pkgname=python-materialyoucolor
 pkgver=3.0.4
-pkgrel=1
+pkgrel=2
 pkgdesc='Material You color algorithms for Python'
 arch=(x86_64)
 url='https://github.com/T-Dynamos/materialyoucolor-python'

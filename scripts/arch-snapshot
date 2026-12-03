@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+case ${1-} in
+    '')
+        [[ $# == 0 ]] || die 'uso: scripts/arch-snapshot [--check-db <DBPath>]'
+        printf '[options]\nArchitecture = %s\n' "$DISTRO_ARCH"
+        printf 'HoldPkg = pacman glibc\nCheckSpace\nParallelDownloads = 5\n'
+        printf 'SigLevel = Required DatabaseOptional TrustedOnly\nLocalFileSigLevel = Required TrustedOnly\n'
+        write_arch_snapshot_repositories
+        ;;
+    --check-db)
+        [[ $# == 2 ]] || die 'uso: scripts/arch-snapshot --check-db <DBPath>'
+        check_arch_snapshot_databases "$2"
+        ;;
+    *) die 'uso: scripts/arch-snapshot [--check-db <DBPath>]' ;;
+esac

@@ -2,6 +2,7 @@
 # Shared by entry points in scripts/. project.conf is tracked project code.
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$ROOT/project.conf"
+source "$ROOT/manifests/arch-snapshot.conf"
 
 die() {
     printf '%s\n' "Erro: $*" >&2
@@ -20,6 +21,39 @@ require_arch() {
     system_id=$(sed -n 's/^ID=//p' /etc/os-release)
     [[ $system_id == arch && $(uname -m) == "$DISTRO_ARCH" ]] ||
         die "execute em Arch Linux $DISTRO_ARCH"
+}
+
+arch_snapshot_server() {
+    printf 'https://archive.archlinux.org/repos/%s/$repo/os/$arch\n' "$ARCH_SNAPSHOT_DATE"
+}
+
+write_arch_snapshot_repositories() {
+    local server
+    server=$(arch_snapshot_server)
+    printf '\n[core]\nServer = %s\n\n[extra]\nServer = %s\n' "$server" "$server"
+}
+
+check_arch_snapshot_databases() {
+    local dbpath=$1
+    (
+        cd -- "$dbpath/sync" &&
+            printf '%s  %s\n' "$ARCH_CORE_DB_SHA256" core.db "$ARCH_EXTRA_DB_SHA256" extra.db |
+                sha256sum --check
+    ) || die "bancos oficiais ausentes ou divergentes do snapshot $ARCH_SNAPSHOT_DATE em $dbpath/sync"
+}
+
+lock_arch_snapshot_databases() {
+    local config=$1 dbpath=$2 server
+    server=$(arch_snapshot_server)
+    # Pacman uses CacheServer for packages only. Sync still reads the verified databases.
+    awk -v server="$server" -v database="file://$dbpath/sync" '
+        $1 == "Server" && $3 == server {
+            print "CacheServer = " server
+            print "Server = " database
+            next
+        }
+        { print }
+    ' "$config"
 }
 
 check_mode() {

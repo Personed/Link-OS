@@ -46,14 +46,17 @@
       "summary": "Publicados PRD, SDD, roadmap, critérios, catálogo de 38 issues e oito marcos. Site público verificado em navegador: visão geral, busca por zram, filtros, links reais de issues, candidata indefinida e atualização após a conclusão de LOS-001. Workflow de publicação aprovado e 28 testes das regras e do build aprovados. A entrega do painel não aprova os gates da ISO."
     },
     "LOS-004": {
-      "status": "pending",
-      "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
-      "environment": "review",
-      "validatedAt": "2026-12-03T17:33:55-03:00",
+      "status": "passed",
+      "commit": "dc870877afd49aa1dc95cf2b6990475c0d89d1a6",
+      "environment": "container",
+      "validatedAt": "2026-12-03T18:02:49-03:00",
       "links": [
-        "https://github.com/Personed/Link-OS/issues/4"
+        "https://github.com/Personed/Link-OS/issues/4",
+        "https://archive.archlinux.org/repos/2026/12/03/core/os/x86_64/core.db",
+        "https://archive.archlinux.org/repos/2026/12/03/extra/os/x86_64/extra.db",
+        "https://archive.archlinux.org/repos/2026/12/03/extra/os/x86_64/archinstall-4.5-1-any.pkg.tar.zst"
       ],
-      "summary": "A instância recebeu HTTP 403 no CONNECT para os bancos core e extra do Arch Linux Archive e para os mirrors oficiais geo e fastly. A resolução e a verificação do snapshot oficial precisam de um ambiente Arch descartável com acesso a essas fontes."
+      "summary": "Em Arch x86_64 descartável, os dois bancos do snapshot e sete fontes externas tiveram hashes conferidos. O build produziu oito pacotes próprios, seis externos e quatro de símbolos. O perfil UEFI verificou os 18 arquivos assinados e a resolução do pacman listou 652 pacotes. O relatório em docs/planning/BUILD_INPUTS_VALIDATION.md registra o artefato de componentes, a resolução, o alvo x86-64 de base e os limites do ambiente. A produção da ISO e o boot em VM ficam em LOS-009 e LOS-010."
     },
     "LOS-036": {
       "status": "passed",

@@ -27,8 +27,19 @@ require_arch
 [[ $EUID != 0 ]] || die 'execute makepkg como usuário sem privilégios'
 need makepkg cargo gpg flock python3 pacman
 if [[ $own_only == false ]]; then
-    need sudo pacman-key
+    need sudo pacman-key pacman-conf sha256sum
     sudo -n true || die 'o build completo requer sudo sem senha no ambiente Arch descartável'
+    [[ $(pacman-conf --repo-list) == $'core\nextra' ]] ||
+        die 'configure o builder descartável com scripts/arch-snapshot (somente core e extra)'
+    snapshot_server=$(arch_snapshot_server)
+    for repository in core extra; do
+        server=${snapshot_server//\$repo/$repository}
+        server=${server//\$arch/$DISTRO_ARCH}
+        [[ $(pacman-conf --repo "$repository" Server) == "$server" ]] ||
+            die "configure $repository para o snapshot $ARCH_SNAPSHOT_DATE com scripts/arch-snapshot"
+    done
+    check_arch_snapshot_databases "$(pacman-conf DBPath)"
+    export PACMAN=/usr/bin/pacman
 fi
 
 work=$ROOT/work
@@ -44,6 +55,14 @@ chmod 0700 "$stage/gnupg"
 # directory, with deterministic extensions for repo-add and the release workflow.
 cp /etc/makepkg.conf "$stage/makepkg.conf"
 printf '\nPKGDEST=%q\nPKGEXT=%q\n' "$output" '.pkg.tar.zst' >> "$stage/makepkg.conf"
+# Keep Arch's generic x86-64 compiler baseline even on tuned builders.
+cat >> "$stage/makepkg.conf" <<'FLAGS'
+CFLAGS="-march=x86-64 -mtune=generic -O2 -pipe -fno-plt -fexceptions \
+        -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security \
+        -fstack-clash-protection -fcf-protection -fno-omit-frame-pointer \
+        -mno-omit-leaf-frame-pointer"
+CXXFLAGS="$CFLAGS -Wp,-D_GLIBCXX_ASSERTIONS"
+FLAGS
 export BUILDDIR="$stage/makepkg"
 export XDG_CONFIG_HOME="$stage/config"
 
@@ -61,6 +80,10 @@ if [[ $mode == production && $fingerprint != "$DISTRO_SIGNING_FINGERPRINT" ]]; t
 fi
 export DISTRO_REPO_URL=$url DISTRO_BUILD_MODE=$mode
 write_build_info "$mode" "$url" "$fingerprint" > "$output/build.env"
+if [[ $own_only == false ]]; then
+    printf 'ARCH_SNAPSHOT_DATE=%s\nARCH_CORE_DB_SHA256=%s\nARCH_EXTRA_DB_SHA256=%s\n' \
+        "$ARCH_SNAPSHOT_DATE" "$ARCH_CORE_DB_SHA256" "$ARCH_EXTRA_DB_SHA256" >> "$output/build.env"
+fi
 
 copy_payload() {
     local source=$1 destination=$2 file relative target mode link

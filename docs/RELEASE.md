@@ -14,12 +14,20 @@ Linux x86_64 limpa para cada job, com disco de pelo menos 80 GiB livres para
 cache, pacotes e imagens. Restrinja o grupo dos runners a este projeto e ao
 workflow de release. Use apenas referências protegidas nestas máquinas.
 
-Em uma VM descartável, instale as ferramentas e configure o keyring oficial.
+Em uma VM descartável, use o checkout da tag que será construída para
+preparar o keyring oficial e o snapshot do Arch do build.
 
 ```bash
-sudo pacman -Syu --needed   base-devel arch-install-scripts archlinux-keyring curl dosfstools git gnupg   icu krb5 libarchive libisoburn mtools openssl python rust squashfs-tools   sudo util-linux zlib
 sudo pacman-key --init
 sudo pacman-key --populate archlinux
+mkdir -p work
+scripts/arch-snapshot > work/pacman-build.conf
+sudo install -m 0644 work/pacman-build.conf /etc/pacman.conf
+sudo pacman -Syy
+scripts/arch-snapshot --check-db "$(pacman-conf DBPath)"
+sudo pacman -Suu --needed base-devel arch-install-scripts archlinux-keyring curl \
+    dosfstools git gnupg icu krb5 libarchive libisoburn mtools openssl python rust \
+    squashfs-tools sudo util-linux zlib
 ```
 
 Execute o runner como um usuário comum com `sudo` sem senha dentro dessas VMs.
@@ -79,19 +87,20 @@ têm nomes imutáveis e podem ser cacheados.
 O workflow valida fontes e parâmetros, constrói pacotes e reutiliza os
 arquivos de versões já disponibilizadas depois de verificar suas assinaturas
 com a chave fixada. Ao alterar o conteúdo de um pacote, incremente seu
-`pkgver` ou `pkgrel`, como `DISTRO_CTL_PKGREL` para `distroctl`. A
+`pkgver` ou `pkgrel`, como `DISTRO_CTL_PKGREL` para `distroctl`. Ao
+trocar de snapshot, incremente a revisão dos pacotes que precisarem ser
+recompilados contra as novas bibliotecas. A
 assinatura do repositório ocorre antes da ISO e a mesma árvore assinada
 segue para a mídia e a publicação.
 
 A preparação confirma uma entrada UEFI no catálogo El Torito, verifica
 cada pacote, banco e assinatura e cria o inventário da ISO, o registro
-de fontes e o registro do ambiente. `sources.json` inclui a origem dos
-pacotes e identifica os arquivos reaproveitados. `build-info.json`
-registra o commit, ferramentas, fingerprint e hash do tar distribuído ao
-job de deploy. O Arch oficial é rolling release. O registro documenta quais
-versões foram usadas e os hashes dos insumos disponíveis para auditoria.
-Uma reprodução byte a byte exige espelhos e ferramentas congelados, além de
-controlar timestamps e determinismo dos builds.
+de fontes e o registro do ambiente. `sources.json` inclui o manifesto do
+snapshot, as origens dos pacotes e os arquivos reaproveitados.
+`build-info.json` registra o commit, as ferramentas, o fingerprint e o
+hash do tar distribuído ao job de deploy. Uma reprodução byte a byte
+exige também controlar o ambiente, os timestamps e o determinismo dos
+builds.
 
 O deploy publica pacotes e assinaturas antes de atualizar os aliases pacman
 e confirma o conteúdo pela URL pública antes do job de GitHub Releases. A

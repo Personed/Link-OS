@@ -7,11 +7,16 @@ depends=('glibc' 'libgcc')
 makedepends=('cargo')
 options=('!debug' '!lto')
 
+_rust_target=@DISTRO_ARCH@-unknown-linux-gnu
+
 build() {
+    # Encoded flags take precedence over the builder's Rust flags and Cargo config.
     DISTRO_ID=@DISTRO_ID@ DISTRO_REPO=@DISTRO_REPO@ CARGO_TARGET_DIR="$srcdir/target" \
-        cargo build --release --locked --offline --manifest-path "$startdir/doctor/Cargo.toml"
+        CARGO_ENCODED_RUSTFLAGS='-Ctarget-cpu=x86-64' \
+        cargo build --release --locked --offline --target "$_rust_target" \
+            --manifest-path "$startdir/doctor/Cargo.toml"
 }
 
 package() {
-    install -Dm755 "$srcdir/target/release/distroctl" "$pkgdir/usr/bin/@DISTRO_ID@ctl"
+    install -Dm755 "$srcdir/target/$_rust_target/release/distroctl" "$pkgdir/usr/bin/@DISTRO_ID@ctl"
 }

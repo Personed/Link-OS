@@ -2,7 +2,7 @@
 # The source revision is the one selected in Caelestia Shell v2.5.0's flake.lock.
 pkgname=qt6-m3shapes-git
 pkgver=r20260828.32ad9ce
-pkgrel=1
+pkgrel=2
 _commit=32ad9ce328bb77ed349b40a3be10ee9ea610b8ab
 pkgdesc='Qt6 Material 3 Expressive shapes'
 arch=(x86_64)

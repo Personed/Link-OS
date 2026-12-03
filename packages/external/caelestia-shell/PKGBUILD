@@ -1,7 +1,7 @@
 # Adapted from AUR caelestia-shell at d2c7b31bef7009c8e63a5e73ad38896671237659.
 pkgname=caelestia-shell
 pkgver=2.5.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Caelestia desktop shell for Hyprland'
 arch=(x86_64)
 url='https://github.com/caelestia-dots/shell'
