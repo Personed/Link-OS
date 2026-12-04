@@ -1,0 +1,158 @@
+name: ISO alfa LOS-011
+
+on:
+  push:
+    branches: [build/los-011-alpha1]
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_COMMIT: 5ed5844a34958e0255043b486e73029e88669896
+  ARCH_IMAGE: archlinux:base-devel@sha256:25f10772416c8021a1a6bbdc2598c76b71645cc405335b52c02d13bdf37059a3
+  TEST_TAG: test-los-011-0.1.0-build1
+  SOURCE_DATE_EPOCH: '1796347836'
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - name: Construir e assinar o repositório de desenvolvimento
+        run: |
+          set -euxo pipefail
+          docker run --rm --volume "$PWD:/source" --workdir /source \
+            --env "BUILD_UID=$(id -u)" --env SOURCE_DATE_EPOCH "$ARCH_IMAGE" bash -se <<'BASH'
+          set -euxo pipefail
+          pacman-key --init
+          pacman-key --populate archlinux
+          scripts/arch-snapshot >/etc/pacman.conf
+          sed -i '/^ParallelDownloads/a DisableDownloadTimeout' /etc/pacman.conf
+          pacman -Syy
+          scripts/arch-snapshot --check-db "$(pacman-conf DBPath)"
+          pacman -Suu --needed --noconfirm rust git curl gnupg python openssl sudo
+          useradd --uid "$BUILD_UID" --create-home builder
+          printf 'builder ALL=(root) NOPASSWD: ALL\n' >/etc/sudoers.d/builder
+          chmod 0440 /etc/sudoers.d/builder
+          install -dm755 -o builder work
+          runuser -u builder -- env MAKEFLAGS="-j$(nproc)" scripts/build-packages
+          runuser -u builder -- scripts/build-repo
+          install -m644 work/packages/source-info.json work/repo/source-info.json
+          touch work/repo/reused-packages.txt
+          pacman -Q base-devel pacman archlinux-keyring rust >work/repo/package-build-tools.txt
+          tar -C work -cf work/signed-repo.tar repo
+          BASH
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-repo-los-011-alpha1
+          path: work/signed-repo.tar
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  iso:
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: signed-repo-los-011-alpha1
+          path: work/input
+      - name: Construir a ISO UEFI
+        run: |
+          set -euxo pipefail
+          df -h .
+          tar -C work -xf work/input/signed-repo.tar
+          docker run --rm --privileged --volume "$PWD:/source" --workdir /source \
+            --env "BUILD_UID=$(id -u)" --env "BUILD_GID=$(id -g)" --env SOURCE_DATE_EPOCH \
+            "$ARCH_IMAGE" bash -se <<'BASH'
+          set -euxo pipefail
+          pacman-key --init
+          pacman-key --populate archlinux
+          scripts/arch-snapshot >/etc/pacman.conf
+          sed -i '/^ParallelDownloads/a DisableDownloadTimeout' /etc/pacman.conf
+          pacman -Syy
+          scripts/arch-snapshot --check-db "$(pacman-conf DBPath)"
+          pacman -Suu --needed --noconfirm archlinux-keyring curl gnupg python openssl cpio \
+            arch-install-scripts dosfstools libisoburn squashfs-tools mtools libarchive util-linux
+          mkdir -p work/iso-output
+          scripts/build-iso work/repo/x86_64 work/iso-output
+          cat archiso/desktop/upstream.conf >work/iso-output/iso-build-tools.txt
+          pacman -Q pacman archlinux-keyring arch-install-scripts dosfstools libisoburn \
+            squashfs-tools mtools libarchive util-linux >>work/iso-output/iso-build-tools.txt
+          chown -R "$BUILD_UID:$BUILD_GID" work/iso-output
+          BASH
+          sudo rm -rf -- work/iso
+          df -h .
+      - name: Assinar e verificar os arquivos públicos
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xorriso
+          source project.conf
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --homedir "$GNUPGHOME" --kill all; rm -rf -- "$GNUPGHOME"' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' \
+            --quick-generate-key 'Link OS teste LOS-011 ISO <linkos-test@invalid>' ed25519 sign 0
+          artifact_fp=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')
+          public_file="$RUNNER_TEMP/$DISTRO_ID-release-signing.asc"
+          gpg --batch --armor --export "$artifact_fp" >"$public_file"
+          repo="work/repo/$DISTRO_ARCH"
+          repo_fp=$(gpg --batch --with-colons --show-keys "$repo/$DISTRO_ID-signing.asc" | awk -F: '$1=="fpr" {print $10; exit}')
+          scripts/prepare-release --fingerprint "$artifact_fp" --key-file "$DISTRO_ID-release-signing.asc" prepare \
+            --iso work/iso-output --repo "$repo" --output work/release \
+            --repo-name "$DISTRO_REPO" --repo-url "http://10.0.2.2:8080/$DISTRO_ARCH" --tag "$TEST_TAG" \
+            --artifact-public-key "$public_file" --repository-key-file "$DISTRO_ID-signing.asc" \
+            --repository-fingerprint "$repo_fp"
+          scripts/prepare-release --fingerprint "$artifact_fp" --key-file "$DISTRO_ID-release-signing.asc" \
+            verify work/release --internal --expected-tag "$TEST_TAG" --expected-commit "$SOURCE_COMMIT" \
+            --repository-key-file "$DISTRO_ID-signing.asc" --repository-fingerprint "$repo_fp"
+          grep -Fx "$DISTRO_ID-installer 0.1.0-3" work/release/packages.txt
+          for asset in work/release/*; do
+            test "$(stat -c %s -- "$asset")" -lt 2147483648
+          done
+          cat work/release/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: iso-los-011-alpha1
+          path: work/release/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  live-boot:
+    needs: iso
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: iso-los-011-alpha1
+          path: work/release
+      - name: Iniciar o live UEFI em QEMU e conferir o console
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf tesseract-ocr
+          (cd work/release && sha256sum --check SHA256SUMS)
+          python3 .github/scripts/test-alpha-live.py work/release/*.iso work/live-boot
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: boot-los-011-alpha1
+          path: work/live-boot/
+          retention-days: 7
+          if-no-files-found: warn
