@@ -7,7 +7,7 @@ import subprocess
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,6 +73,31 @@ class DiskSelectionTests(unittest.TestCase):
                 self.assertIn(text, stdout.getvalue())
         with patch("builtins.input", return_value="APAGAR /dev/vda"), contextlib.redirect_stdout(io.StringIO()):
             self.installer.confirm_install(self.disk, layout)
+
+
+class TargetCleanupTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.installer = load_installer()
+
+    def test_stops_target_keyring_before_recursive_unmount(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory, patch.object(self.installer, "run") as run:
+            target = Path(directory)
+            keyring = target / "etc/pacman.d/gnupg"
+
+            with self.subTest(keyring_exists=False):
+                self.installer.unmount_target(target)
+                run.assert_called_once_with("umount", "--recursive", target)
+            run.reset_mock()
+            with self.subTest(keyring_exists=True):
+                keyring.mkdir(parents=True)
+                self.installer.unmount_target(target)
+                self.assertEqual(run.call_args_list, [
+                    call("gpgconf", "--homedir", keyring, "--kill", "all"),
+                    call("umount", "--recursive", target),
+                ])
 
 
 @unittest.skipUnless(importlib.util.find_spec("archinstall"), "Requires the Archinstall package")

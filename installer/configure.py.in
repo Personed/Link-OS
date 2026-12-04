@@ -310,6 +310,16 @@ def install_distribution(target, official_conf):
     run("systemctl", f"--root={target}", "set-default", "graphical.target")
 
 
+def unmount_target(target):
+    keyring = target / "etc/pacman.d/gnupg"
+    try:
+        if keyring.is_dir():
+            # Pacstrap can start a GnuPG agent for this keyring before installing any packages.
+            run("gpgconf", "--homedir", keyring, "--kill", "all")
+    finally:
+        run("umount", "--recursive", target)
+
+
 def setup(config, disk, username, work):
     official_conf = SUPPORT / "pacman-official.conf"
     config_path = work / "user_configuration.json"
@@ -327,7 +337,7 @@ def setup(config, disk, username, work):
     target = Path(f"/mnt/{DISTRO}-install")
     target_created = False
     pacman_bound = False
-    succeeded = False
+    installed = False
     try:
         arguments = ["archinstall", "--config", config_path, "--silent", "--skip-version-check", "--skip-wifi-check"]
         if get_disks().get(disk["name"]) != disk:
@@ -357,27 +367,29 @@ def setup(config, disk, username, work):
         install_distribution(target, official_conf)
         verify_target(target, disk, username)
         run("sync")
-        succeeded = True
+        installed = True
     finally:
         creds_path.unlink(missing_ok=True)
+        cleanup_succeeded = False
         try:
-            if target_created:
-                if subprocess.run(["mountpoint", "--quiet", target], check=False).returncode == 0:
-                    run("umount", "--recursive", target)
-                target.rmdir()
-        finally:
             try:
+                if target_created:
+                    if subprocess.run(["mountpoint", "--quiet", target], check=False).returncode == 0:
+                        unmount_target(target)
+                    target.rmdir()
+            finally:
                 if pacman_bound:
                     run("umount", PACMAN_CONF)
-            finally:
-                run("umount", logdir)
-                if not succeeded and staged_log.stat().st_size:
-                    with tempfile.NamedTemporaryFile(
-                        dir=logdir, prefix="install-", suffix=".log", delete=False,
-                    ) as saved:
-                        with staged_log.open("rb") as source:
-                            shutil.copyfileobj(source, saved)
-                    print(f"Log do Archinstall em {saved.name}", file=sys.stderr)
+            cleanup_succeeded = True
+        finally:
+            run("umount", logdir)
+            if not (installed and cleanup_succeeded) and staged_log.stat().st_size:
+                with tempfile.NamedTemporaryFile(
+                    dir=logdir, prefix="install-", suffix=".log", delete=False,
+                ) as saved:
+                    with staged_log.open("rb") as source:
+                        shutil.copyfileobj(source, saved)
+                print(f"Log do Archinstall em {saved.name}", file=sys.stderr)
     print("Instalação concluída. Ejete a ISO e reinicie a VM pelo disco instalado.")
 
 
