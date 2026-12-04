@@ -50,13 +50,117 @@ após o desligamento. O log local é
 `work/los-011/block-fixtures/guest-verified.log`, SHA-256
 `2e37a3641781431aa496b7d7b6e22c82a279ae63e88d86e0154cbe471d3d9f11`.
 
+## Reconstrução de desenvolvimento
+
+O ensaio seguinte partiu do commit
+`8b56df38369b373419c3e04fd21b51a570952a65`. O build em contêiner Arch
+gerou 20 pacotes. A verificação independente aceitou as assinaturas
+dos 20 arquivos e dos dois bancos com a chave pública de desenvolvimento
+`D1E41DF4A9BC1D3180ED5840784C7393255A103C`. O tar
+`work/los-011/rebuild/components/component-repo.tar` tem SHA-256
+`175d83e89495cde90b8128dc099c60c8a5fd2ed78691e6cfd99fb513909323aa`.
+O instalador empacotado coincidiu byte a byte com o template renderizado.
+O teste de compatibilidade do Quickshell passou com Qt 6.12.1.
+
+O builder usou QEMU TCG, Arch Linux com kernel `7.3.6-arch1-2`, Archiso
+92 e `SOURCE_DATE_EPOCH=1796347836`. Em uma cópia descartável do checkout,
+o build apontou os downloads ao espelho local e configurou a saída em
+um volume compartilhado. O espelho serviu os bancos fixados
+de 3 de dezembro de 2026, conferiu os SHA-256 e usou HTTPS para buscar
+os pacotes ausentes no cache. O pacman conferiu as assinaturas oficiais
+e o `scripts/build-iso` verificou as assinaturas do repositório da distro.
+
+A imagem de desenvolvimento em
+`work/los-011/rebuild/builder/results/distro-0.1.0-x86_64.iso` tem
+1.957.998.592 bytes e SHA-256
+`2e2a003e89ba81b4629ccedc67b48465d9e0457c49d879b062653b078ba5418b`.
+O manifesto de 651 pacotes tem SHA-256
+`21126a7134649e89f7ead23462ccae635637385b92f54ba6fac48fc4591e3a8e`,
+igual ao inventário da LOS-009. Ele registra `archinstall 4.5-1`,
+`distro-installer 0.1.0-1`, `linux-zen 7.3.6.zen1-2`,
+`caelestia-shell 2.5.0-3` e `quickshell-link-os 0.3.2-1`.
+O `xorriso` confirmou no host o rótulo `DISTRO_0_1_0`, a tabela GPT
+e a entrada UEFI inicializável no catálogo El Torito.
+
+## Preparação da VM de instalação
+
+A VM OVMF iniciou a imagem de desenvolvimento e conferiu os hashes de
+`configure.py` e `user_configuration.json` na mídia. O ensaio usou o
+console serial de depuração com `multi-user.target`. Nessa configuração,
+`systemd-firstboot` e a espera pela sincronização mantiveram
+NetworkManager e D-Bus na fila de inicialização. A sessão de teste
+atribuiu temporariamente o endereço da rede virtual, sincronizou com o
+relógio do host e interrompeu o `systemd-firstboot` do live para liberar
+os demais serviços. A configuração de rede e horário foi aplicada à
+sessão descartável, com a ISO anexada em leitura.
+
+O instalador empacotado verificou o banco assinado da distro e listou
+somente `/dev/vda`, um QCOW2 de 32 GiB. O `--dry-run` aceitou o perfil
+com `pt_BR.UTF-8`, teclado `br-abnt2` e fuso `America/Sao_Paulo`.
+Na tentativa com confirmação incorreta, a prévia mostrou GPT, a ESP
+FAT32 de 1.024 MiB em `/boot` e os subvolumes `@` e `@home` com
+`compress=zstd:1`. As consultas ao QMP registraram zero bytes escritos
+no disco durante o `--dry-run` e o cancelamento. `lsblk` e `wipefs`
+confirmaram que o disco continuava sem partições ou assinaturas.
+
+## Instalação e correção da desmontagem
+
+A confirmação exata de `/dev/vda` iniciou a instalação real. O Archinstall
+gravou a base de 158 pacotes e o wrapper concluiu a transação de 436
+pacotes do desktop. A mídia encerrou o comando com código 1 porque
+`umount --recursive /mnt/distro-install` encontrou o volume ocupado.
+A inspeção do ponto de montagem identificou o `gpg-agent` do chaveiro
+`/mnt/distro-install/etc/pacman.d/gnupg` como o processo responsável.
+
+O commit `5a1a733ef6de73efcda17910bbb510956cb39b04` encerra os agentes
+desse chaveiro antes da desmontagem e preserva o diagnóstico privado
+quando a limpeza falha. O wrapper renderizado com a correção tem SHA-256
+`4844482ea94d75f2e9495e10f1e90887880a8a2eb8e96b519fa3455aa5711d34`.
+Executada no ponto de montagem que estava ocupado, a rotina corrigida
+desmontou o disco normalmente. A comparação dos PIDs confirmou que o
+agente da mídia live seguiu ativo.
+
+O disco da primeira instalação foi inspecionado em leitura, com replay
+do log Btrfs desativado. Foram verificados GPT, ESP FAT32 de 1 GiB,
+`@` e `@home` com `compress=zstd:1` no `fstab`, locale `pt_BR.UTF-8`,
+teclado `br-abnt2` e fuso `America/Sao_Paulo`. A conta de teste pertencia
+ao grupo `wheel`, tinha permissão `sudo` e usava yescrypt. A inspeção
+confirmou NetworkManager, greetd e timesyncd habilitados, os metapacotes
+da distro, o kernel e o initramfs, o binário EFI de fallback e a entrada
+do systemd-boot com `rootflags=subvol=@,compress=zstd:1` e `zswap.enabled=0`.
+O log privado do destino tinha modo `0600` e a busca pelo hash de senha
+armazenado deu resultado negativo.
+
+O console da primeira execução está em
+`work/los-011/rebuild/install-vm/run.qN4xFJGS/console.log`, SHA-256
+`bf0843c0bbc9f8ffcad24fef993fd878e1ca854ce0b4ea28c8c18ac72d1b7017`.
+A inspeção em leitura está em
+`work/los-011/rebuild/install-vm/positive-target-inspection.log`, SHA-256
+`b57fe97132c5ff10127d23adeec0d2553cc440f1a5fdc912aa752b45a0e07732`.
+Após o desligamento da VM, o QCOW2 instalado da primeira execução
+teve SHA-256 `a0052a42ff555159558cc6f76428c7fa658d496a6b52d37ac00ce9afe58194a0`.
+O `qemu-img check` confirmou zero erros na imagem.
+
+## Falha controlada do pacstrap
+
+Em outro disco descartável, o wrapper corrigido foi montado sobre seu
+arquivo no live usando `/run`. O espelho da VM serviu os mesmos bancos
+oficiais fixados e respondeu HTTP 503 às requisições de pacotes. A
+confirmação exata permitiu criar GPT. O pacstrap falhou durante o
+download e o wrapper saiu com código 1. O volume, as montagens do live
+e o workspace temporário foram liberados, e o caminho do diagnóstico
+foi exibido.
+
+A inspeção confirmou um log de 19.973 bytes, pertencente ao root, com
+modo `0600`, identificação do pacstrap e ausência de hash yescrypt.
+O SHA-256 do log é
+`69d42e305fd9a4e4f4241a946e0eb7988b537914e5731c3d62f2cd8d73e888b7`.
+O console sanitizado ficou em
+`work/los-011/rebuild/install-vm/run.rqiAmLeL/console.log`.
+
 ## Critérios pendentes
 
-Recuperar a ISO registrada, conferir o SHA-256 e executar a instalação
-em QEMU com OVMF, rede e um disco vazio descartável. Conferir GPT, ESP,
-subvolumes e opções de montagem, além dos arquivos de boot, locale,
-conta administrativa, NetworkManager e kernel no destino. Registrar
-o resultado real e os diagnósticos sanitizados. Para validar no live
-as mudanças deste wrapper, gerar e identificar uma imagem que as
-contenha e registrar seu próprio hash. O primeiro boot pelo disco
-pertence à LOS-012.
+O aceite permanece pendente para a candidata registrada nas LOS-009 e
+LOS-010. Uma nova candidata precisa incorporar a correção do instalador
+e ter o próprio SHA-256 acompanhado pelas evidências aplicáveis àquela
+imagem. O primeiro boot pelo disco pertence à LOS-012.

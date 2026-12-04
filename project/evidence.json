@@ -136,15 +136,16 @@
     },
     "LOS-011": {
       "status": "pending",
-      "commit": "c8ab549804ba891ac522175ed47e77dd1af40cad",
+      "commit": "8b56df38369b373419c3e04fd21b51a570952a65",
       "environment": "vm",
-      "validatedAt": "2026-12-04T09:22:54-03:00",
+      "validatedAt": "2026-12-04T16:21:00-03:00",
       "links": [
         "https://github.com/Personed/Link-OS/issues/11",
         "https://github.com/Personed/Link-OS/blob/main/docs/planning/ISO_BUILD_VALIDATION.md",
         "https://archive.archlinux.org/repos/2026/12/03/extra/os/x86_64/archinstall-4.5-1-any.pkg.tar.zst"
       ],
-      "summary": "O perfil passou no Archinstall 4.5-1 em contêiner, com setores de 512 e 4096 bytes simulados. Em QEMU, a seleção omitiu discos inelegíveis, mostrou o layout e recusou a confirmação incorreta, com os dois discos vazios intactos. A ISO da LOS-009 e da LOS-010 estava indisponível. Seguem pendentes a instalação integral, a inspeção do destino e os diagnósticos sanitizados da instalação, conforme docs/planning/INSTALLER_VALIDATION.md."
+      "summary": "A ISO de desenvolvimento iniciou em QEMU UEFI. A simulação e o cancelamento preservaram o disco. Após a instalação da base e do desktop, a inspeção confirmou GPT, ESP, Btrfs, conta, locale, rede e arquivos de boot. A correção 5a1a733 resolveu a desmontagem bloqueada pelo agente GnuPG do destino. O HTTP 503 controlado retornou código 1 e gerou diagnóstico privado. A ISO registrada nas etapas anteriores segue indisponível. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
+      "artifactSha256": "2e2a003e89ba81b4629ccedc67b48465d9e0457c49d879b062653b078ba5418b"
     },
     "LOS-036": {
       "status": "passed",
