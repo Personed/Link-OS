@@ -118,6 +118,10 @@
       "summary": "Geradas e conferidas duas ISOs UEFI de desenvolvimento em VM Arch. O inventário de 651 pacotes, a partição EFI, o kernel e o initramfs coincidiram. Os SHA-256 das imagens divergem por metadados do ISO 9660 e pelo cache auxiliar do ldconfig dentro do SquashFS. O bundle local assinado da primeira ISO passou em prepare-release e verify --internal. O relatório em docs/planning/ISO_BUILD_VALIDATION.md identifica os arquivos, as entradas, as comparações e os logs.",
       "artifactSha256": "35c3eed85daaa4326d2c4acc295fd2e039bb2b39b6d16e05804cfcc945e41e47"
     },
+    "LOS-024": {
+      "status": "pending",
+      "summary": "O ensaio local em docs/planning/RELEASE_PIPELINE_VALIDATION.md verificou a separação das chaves OpenPGP, um bundle UEFI sintético, a rejeição de entradas inválidas e a publicação simulada. O aceite depende de execução real do workflow Release com a infraestrutura de produção e artefatos rastreáveis."
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
