@@ -18,16 +18,17 @@ Os testes iniciais da distro serão em máquinas virtuais. O hardware previsto p
 | --- | --- |
 | [PRD](docs/planning/PRD.md) | Objetivos, requisitos e critérios do produto |
 | [SDD](docs/planning/SDD.md) | Arquitetura de referência e decisões técnicas |
-| [Roadmap](docs/planning/ROADMAP.md) | Oito marcos, dependências e critérios de saída |
+| [Roadmap](docs/planning/ROADMAP.md) | Nove marcos, dependências e critérios de saída |
 | [Prontidão](docs/planning/READINESS.md) | Oito critérios obrigatórios para aceitar uma candidata |
 | [Estado observado](docs/planning/BASELINE.md) | O que foi relatado, inspecionado e ainda não validado |
 | [Hardware](docs/planning/HARDWARE.md) | Matriz futura da máquina de referência |
 | [Unify](docs/planning/UNIFY.md) | Integração progressiva da central de aplicativos |
+| [Desempenho](docs/planning/PERFORMANCE.md) | M8: benchmarks, otimizações nativas e preservação de design e funcionalidades |
 | [Operação do projeto](docs/planning/PROJECT_OPERATIONS.md) | Como usar issues, evidências e automação do painel |
 
 ## Como acompanhar
 
-As issues são a lista operacional de tarefas. Cada item inicial tem um ID `LOS-XXX`, fase, prioridade, dependências, critérios de aceite e evidências esperadas. Os marcos vão da auditoria da implementação até a validação em hardware e uso diário; a evolução futura do Unify tem seu próprio marco opcional.
+As issues são a lista operacional de tarefas. Cada item inicial tem um ID `LOS-XXX`, fase, prioridade, dependências, critérios de aceite e evidências esperadas. Os marcos vão da auditoria da implementação até a validação em hardware e uso diário; a evolução futura do Unify e a otimização nativa de desempenho têm marcos paralelos opcionais.
 
 O painel é atualizado por GitHub Actions após alterações relevantes nas issues, commits em `main`, eventos de release, execução manual e coleta periódica. A data da coleta fica visível. Fechar uma issue sem registrar e revisar sua evidência não aprova um critério de prontidão.
 

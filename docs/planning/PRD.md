@@ -42,7 +42,9 @@ A composição proposta é Arch Linux x86_64 com UEFI, linux-zen, Hyprland e Cae
 
 A seleção inicial de aplicativos inclui COSMIC Files, COSMIC Text Editor, Alacritty e Yazi, além de ferramentas Rust de terminal. As versões e dependências devem ser confirmadas na auditoria do código existente.
 
-A preferência por Rust orienta escolhas de implementação. O aceite de desempenho dependerá de medições, estabilidade e integração.
+A preferência por Rust orienta escolhas de implementação. O aceite de desempenho dependerá de medições, estabilidade e integração. O marco M8 — Desempenho e otimização nativa — acrescenta uma frente paralela de pesquisa, implementação seletiva e validação, sem alterar os gates obrigatórios da primeira aceitação.
+
+O produto preserva integralmente o design e funcionalidades: blur, animações, transparências, widgets, integração da sessão e serviços essenciais. Não congelar aplicativos/abas, retirar funções ou diminuir qualidade visual para atingir metas. Otimizações devem ocorrer nos componentes existentes, sem um daemon obrigatório que intermedeie operações das aplicações. O kernel Linux não será reescrito em Rust; Rust for Linux e migrações de componentes próprios são avaliados seletivamente. Metas exploratórias e metodologia A/B estão no [plano de desempenho](PERFORMANCE.md).
 
 ### Unify
 

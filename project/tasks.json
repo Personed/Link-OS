@@ -1116,6 +1116,356 @@
       "area": "unify",
       "kind": "implementation",
       "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-039",
+      "title": "Definir protocolo e suíte reproduzível de benchmarks do Link-OS",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-002"
+      ],
+      "description": "Estabelecer medição antes de otimizar. A suíte é ferramenta de teste, não um daemon ou intermediário de produção.",
+      "acceptance": [
+        "Versionar cenários de idle, boot, abertura de apps, CPU/I/O/memória sob pressão, desktop animado e jogos.",
+        "Definir PSS, memória não recuperável, MemAvailable, PSI, p95/p99 de latência, frametimes, FPS médio e 1% lows, energia e temperatura; distinguir VRAM de RAM.",
+        "Fixar hardware, versões, resolução, qualidade visual, dados, temperatura, número de repetições (mínimo cinco por cenário quando viável) e método estatístico; separar cold/warm.",
+        "Registrar CPU/GPU/driver realmente utilizados e descartar execuções inválidas com motivo.",
+        "A suíte não fica ativa na sessão normal; separar VM de hardware físico e explicitar limites."
+      ],
+      "evidenceRequired": [
+        "Código/roteiro versionado, formato de resultados, amostra de execução e instruções de reprodução."
+      ],
+      "area": "performance",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-040",
+      "title": "Medir baseline instalado em VM e inventariar serviços e custos",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-012",
+        "LOS-014",
+        "LOS-018",
+        "LOS-039"
+      ],
+      "description": "Medir o Link-OS sem otimizações adicionais e localizar gargalos reais no ambiente instalado.",
+      "acceptance": [
+        "Registrar baseline por commit, manifesto e digest da imagem; medir a matriz de 4, 8 e 16 GiB com metodologia LOS-039.",
+        "Medir boot até sessão utilizável e identificar critical chain, processos, PSS, wakeups, CPU, I/O e pressão; distinguir cache recuperável.",
+        "Separar custo de emulação/renderização por software e identificar componentes redundantes por evidência.",
+        "Não alterar design, serviços nem configurações nesta tarefa; não extrapolar FPS ou latência de GPU física."
+      ],
+      "evidenceRequired": [
+        "Resultados brutos, gráficos/percentis, inventário de processos e hipóteses priorizadas por evidência."
+      ],
+      "area": "performance",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-041",
+      "title": "Preparar seleção de drivers e dependências gráficas conforme hardware",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-004",
+        "LOS-039"
+      ],
+      "description": "Revisar o manifesto, hoje com Mesa e vulkan-virtio, e garantir uma pilha adequada ao dispositivo, sem depender de detecção em cada operação.",
+      "acceptance": [
+        "Distinguir VM virtio de AMD, Intel e NVIDIA; selecionar pacotes no instalador com opção de override e fallback explícito.",
+        "Para AMD/RX 580, confirmar AMDGPU, Mesa RADV (vulkan-radeon), lib32-mesa/lib32-vulkan-radeon quando multilib for necessário, firmware e microcode; não presumir ausência de dependências transitivas.",
+        "Validar repositórios assinados, dependências, instalação, atualização e recuperação; manter o caminho virtio funcional.",
+        "Testar detecção com fixtures e VM; a confirmação de aceleração física fica em LOS-029 e LOS-050/051."
+      ],
+      "evidenceRequired": [
+        "Diff de manifests/instalador, inventário de pacotes e testes de seleção/fallback; registro explícito dos testes físicos pendentes."
+      ],
+      "area": "graphics",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-042",
+      "title": "Comparar kernels e prototipar linux-link sem reescrita do Linux",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Preservar linux-zen como referência e avaliar linux upstream/LTS, CachyOS e uma variante experimental linux-link apenas quando houver hipótese mensurável.",
+      "acceptance": [
+        "Comparar versões/configurações identificadas, EEVDF e sched_ext (ex.: scx_lavd) quando suportados; medir custo e rollback para scheduler padrão.",
+        "Experimentar PREEMPT_DYNAMIC, MGLRU, configurações de I/O e frequência somente se suportadas; verificar Kconfig e valores efetivos, não apenas presença de patches.",
+        "Decisões críticas permanecem no kernel; nenhum daemon intermediário obrigatório, polling contínuo ou scheduler userspace no caminho quente.",
+        "Empacotar variante experimental com headers, módulos, initramfs, entrada de boot e rollback testados; manter kernel estável e perfil EAC separado.",
+        "Não reescrever Linux em Rust; Rust for Linux apenas para novo componente justificado e com API disponível. Não promover sem A/B e revisão de segurança."
+      ],
+      "evidenceRequired": [
+        "Config diffs, fontes/patches, logs de build/boot/rollback e medidas A/B disponíveis; validação de jogos em hardware separada."
+      ],
+      "area": "kernel",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-043",
+      "title": "Avaliar builds otimizadas seletivas para CPU e binários críticos",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Avaliar x86-64-v3 e Zen 2, LTO, PGO/AutoFDO ou BOLT onde compatíveis, evitando reconstruir toda a distro sem ganho.",
+      "acceptance": [
+        "Manter uma variante x86_64 genérica e detectar ISA antes da instalação de binários específicos.",
+        "Selecionar hot paths por perfil; comparar builds com mesma fonte e dependências, medir desempenho e custo de build.",
+        "Registrar flags, toolchain, perfil de treinamento e resultados; testar ABI, instruções ilegais, atualização, rollback e reprodutibilidade rastreável.",
+        "Não usar -march=native do builder como requisito universal nem impor otimizações a componentes sem ganho."
+      ],
+      "evidenceRequired": [
+        "PKGBUILDs/configuração experimental, matriz de compatibilidade, perfis e resultados A/B."
+      ],
+      "area": "build",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-044",
+      "title": "Otimizar ZRAM, reclaim e prioridade de memória sem congelar apps",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-018",
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Partir de Zstd, zram-size=min(ram/2,8192) e swappiness=100. Comparar políticas existentes em vez de criar controlador residente.",
+      "acceptance": [
+        "Comparar Zstd/LZ4 e tamanho/prioridade de swap e swappiness em cenários controlados; verificar zswap, PSI, swap-in/out e custo CPU.",
+        "Avaliar MGLRU e cgroups v2 já disponíveis conforme suporte; proteger a sessão e evitar thrashing sob memória pressionada.",
+        "Não congelar, fechar ou suspender apps/abas para atingir métricas; preservar comportamento de OOM seguro do sistema.",
+        "Aceitar só configuração com ganho ou estabilidade demonstrável e sem regressão relevante de latência/energia."
+      ],
+      "evidenceRequired": [
+        "Configuração efetiva, séries temporais, PSS, PSI e resultados de testes sob pressão e recuperação."
+      ],
+      "area": "memory",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-045",
+      "title": "Perfilar e otimizar renderização Hyprland e stack gráfica",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-014",
+        "LOS-039",
+        "LOS-040",
+        "LOS-041"
+      ],
+      "description": "Otimizar a implementação existente, mantendo blur, transparência, animações, monitores e comportamento visual.",
+      "acceptance": [
+        "Perfilar composição, damage tracking, recálculo de blur, cópias e alocações antes de editar código.",
+        "Avaliar cache de regiões/buffers e frame pacing; direct scanout apenas quando semanticamente compatível com overlays e composição.",
+        "Manter parâmetros visuais, frequência, escala e qualidade equivalentes no A/B; não desabilitar efeitos como otimização padrão.",
+        "Validar Wayland/XWayland, portais, múltiplos monitores e capturas; medir frame pacing no hardware quando autorizado."
+      ],
+      "evidenceRequired": [
+        "Perfis CPU/GPU, patches mínimos, comparação visual e funcional, métricas de frametime quando o ambiente permitir."
+      ],
+      "area": "graphics",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-046",
+      "title": "Reduzir processamento redundante em Caelestia e Quickshell",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-014",
+        "LOS-016",
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Manter QML/Qt e a identidade visual; atacar wakeups, polling, bindings e alocações repetidas com mudanças diretas no código existente.",
+      "acceptance": [
+        "Inventariar timers, subprocessos, IPC, bindings, caches e ciclo de vida dos widgets; comprovar hotspots.",
+        "Substituir polling por sinais/eventos nativos onde possível; compartilhar dados sem criar broker obrigatório.",
+        "Manter launcher, painel, notificações, áudio, visualizador, bloqueio, tema, animações e funções existentes; comparar capturas e fluxos.",
+        "Medir PSS, wakeups, CPU ociosa e latência de interação antes/depois; testar atualizações de Qt e ABI."
+      ],
+      "evidenceRequired": [
+        "Perfis e diffs, testes de fluxo/visual e resultados A/B."
+      ],
+      "area": "desktop",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-047",
+      "title": "Otimizar boot, serviços existentes, I/O e Btrfs",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-012",
+        "LOS-020",
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Investigar custo de inicialização e armazenamento sem retirar serviços necessários nem enfraquecer segurança.",
+      "acceptance": [
+        "Medir systemd critical chain até desktop utilizável e identificar esperas artificiais; não remover sincronização, segurança ou serviços por conveniência.",
+        "Avaliar ativação sob demanda de serviços quando não alterar disponibilidade; eliminar apenas duplicação comprovada.",
+        "Comparar Btrfs compress=zstd:1, perfis de I/O e TRIM quando suportado, com dados equivalentes e garantia de durabilidade.",
+        "Testar snapshots, atualização e recuperação coerente com ESP, kernel, módulos e initramfs; não degradar integridade por desempenho."
+      ],
+      "evidenceRequired": [
+        "Logs de boot, testes de I/O e latência, verificação funcional e recuperação documentada."
+      ],
+      "area": "storage",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-048",
+      "title": "Preparar perfil de jogos nativo e medir concorrência por recursos",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-039",
+        "LOS-041",
+        "LOS-042"
+      ],
+      "description": "Integrar Mesa/RADV, bibliotecas 32-bit, Steam/Proton e ferramentas de medição conforme perfil, sem criar camada obrigatória sobre o kernel.",
+      "acceptance": [
+        "Auditar runtime Vulkan, dependências, caches de shader e suporte de jogos por versão; não afirmar suporte a títulos sem teste.",
+        "Avaliar GameMode ou mecanismos existentes apenas se forem úteis e sem serviço redundante; medir overhead e manter caminho padrão.",
+        "Preservar áudio, input, compositor e overlay quando utilizados; comparar FPS, 1% lows, p95/p99 frametime e estabilidade térmica.",
+        "Manter requisitos de Secure Boot, assinatura e EAC separados; não modificar perfil assinado sem aprovação e revalidação."
+      ],
+      "evidenceRequired": [
+        "Manifesto e testes de instalação, protocolo de jogos, resultados brutos disponíveis e limitações."
+      ],
+      "area": "gaming",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-049",
+      "title": "Avaliar migração seletiva de componentes próprios para Rust",
+      "phase": "M8",
+      "priority": "P2",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Preferir Rust em componentes próprios e em substituições comprovadamente vantajosas; não criar um subsistema de intermediação.",
+      "acceptance": [
+        "Identificar candidato por perfil, segurança, manutenção ou custo de comunicação; avaliar primeiro otimização direta do componente atual.",
+        "Quando substituir, conservar API/ABI, semântica, configuração, privilégios e fluxos; evitar manter duas implementações ativas.",
+        "Comparar overhead de IPC, syscalls, alocações, latência e consumo; aceitar só benefício justificado sem regressão funcional.",
+        "Manter Linux, systemd, pacman, Mesa e compositor existentes salvo decisão específica com evidência; contribuição upstream preferida a fork permanente."
+      ],
+      "evidenceRequired": [
+        "ADR por candidato, perfis, matriz de equivalência e testes A/B; decisão fundamentada inclusive se não migrar."
+      ],
+      "area": "architecture",
+      "kind": "implementation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-050",
+      "title": "Estabelecer baseline físico comparável após autorização do mantenedor",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-028",
+        "LOS-029",
+        "LOS-030",
+        "LOS-039",
+        "LOS-040"
+      ],
+      "description": "Medir o perfil Ryzen 5 4600G/16 GB/RX 580 após autorização explícita, sem instalar ou modificar a máquina principal nesta etapa.",
+      "acceptance": [
+        "Confirmar autorização, plano seguro de armazenamento e recuperação; usar mídia/ambiente separado conforme decisão do mantenedor.",
+        "Registrar firmware, drivers, kernel, energia, resolução, frequência do monitor, versões e carga.",
+        "Comparar Link-OS atual, Arch+Hyprland e CachyOS sob condições equivalentes; Fedora é referência adicional opcional.",
+        "Medir RAM e CPU idle, boot, abertura de apps, pressão, frametimes, FPS/1% lows, energia e temperatura; registrar variabilidade e falhas.",
+        "Não tratar TCG ou GPU virtual como validação física e não declarar superioridade sem dados."
+      ],
+      "evidenceRequired": [
+        "Autorização registrada, manifesto, logs brutos, relatório comparativo e condições de teste."
+      ],
+      "area": "performance",
+      "kind": "validation",
+      "initialStatus": "todo"
+    },
+    {
+      "id": "LOS-051",
+      "title": "Validar e promover otimizações aprovadas em hardware e por regressão",
+      "phase": "M8",
+      "priority": "P1",
+      "required": false,
+      "gateIds": [],
+      "dependencyIds": [
+        "LOS-021",
+        "LOS-033",
+        "LOS-042",
+        "LOS-043",
+        "LOS-044",
+        "LOS-045",
+        "LOS-046",
+        "LOS-047",
+        "LOS-048",
+        "LOS-049",
+        "LOS-050"
+      ],
+      "description": "Integrar somente resultados úteis, mantendo uma variante estável e a matriz funcional e visual do Link-OS.",
+      "acceptance": [
+        "A/B de cada lote e da composição final, com mesma qualidade e versões comparáveis; medir ganhos e regressões incluindo cauda de latência e consumo.",
+        "Repetir os fluxos relevantes de G3–G8, incluindo atualização, recuperação, sessão, efeitos visuais, áudio, rede, suspensão e compatibilidade dos jogos; manter EAC intocado ou revalidado.",
+        "Para cada hipótese registrar adotada, rejeitada ou pendente; decisão negativa sustentada por evidência é válida para uma investigação, não crédito de melhoria funcional.",
+        "Manter pacotes e kernel estáveis como fallback; rollback reversível, patches rastreáveis e aprovação explícita para mudanças de escopo.",
+        "Publicar comparação honesta, sem atribuir ganhos a linguagem ou a flags isoladas; só declarar desempenho superior nos cenários medidos."
+      ],
+      "evidenceRequired": [
+        "Relatório A/B consolidado, hashes/versões, capturas comparáveis, resultados de regressão e decisão de promoção."
+      ],
+      "area": "performance",
+      "kind": "validation",
+      "initialStatus": "todo"
     }
   ]
 }
