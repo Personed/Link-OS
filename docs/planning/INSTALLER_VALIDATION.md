@@ -309,9 +309,48 @@ O console sanitizado está em
 A VM desligou normalmente, e o `qemu-img check` conferiu o disco de
 falha com zero erros.
 
+## Verificação dos mirrors antes do particionamento
+
+A revisão `distro-installer 0.1.0-3` verifica as dependências da base
+e do desktop com os mirrors do Arch configurados no live e o banco
+assinado da distro. O pacman resolve a transação com um banco local
+vazio e temporário, antes de pedir a senha, montar o destino ou
+particionar. A rodada usou um contêiner Arch x86_64 com pacman 7.1.0
+e libalpm 16.0.1. Os bancos `core` e `extra` de 3 de dezembro de 2026
+conferiram com os hashes de [arch-snapshot.conf](../../manifests/arch-snapshot.conf).
+O banco de teste da distro usou metadados gerados dos manifests e das
+receitas do checkout e foi assinado com uma chave descartável.
+
+| Cenário | Resultado observado no contêiner |
+| --- | --- |
+| Snapshot com Qt 6.12.1 e banco da distro assinado | O pacman resolveu as dependências da base e do desktop. |
+| Cópia de `extra` com Qt Base, Declarative e Wayland em 6.12.2 | A sincronização anterior, limitada aos bancos oficiais, passou. A nova checagem recusou a transação e mostrou as três dependências de versão exigidas pelo Quickshell. |
+| Banco da distro sem o arquivo de assinatura | O pacman recusou a sincronização e o instalador indicou a etapa da falha. |
+
+A regressão automatizada injeta uma recusa do pacman no fluxo de
+instalação. Confere a mensagem da dependência, o modo `0700` do diretório
+temporário após a falha e a interrupção antes das montagens e das
+credenciais. Os cinco testes do instalador passaram com Archinstall
+4.5-1 e Python 3.14.10-1, com firmware e dispositivos simulados no teste
+do perfil. Os oito testes do repositório também passaram no Arch.
+
+`scripts/build-packages --own-only` gerou os oito pacotes próprios em
+contêiner Arch. O pacote `distro-installer-0.1.0-3-any.pkg.tar.zst`
+tem SHA-256 `aa0f12e6e06fee6f836ba0939298b5c8ea5659fdb17b9ba0d544181049174fee`.
+O `configure.py` extraído do pacote coincidiu byte a byte com o template
+renderizado. O log ficou em `work/los-011-preflight/package-build.log`.
+
+O log dos três cenários ficou em `work/los-011-preflight/arch-pacman.log`,
+SHA-256 `b50c7ddf23f23e3b3942c7dc9471a275f9db0aaf7b2e5fc93ff99bd09d438516`.
+A checagem cobre os bancos disponíveis naquele momento. A validação
+de downloads, montagem e escrita da revisão `0.1.0-3` exige novo ensaio
+com o pacote embarcado em uma ISO.
+
 ## Critérios pendentes
 
 O aceite permanece pendente para a candidata registrada nas LOS-009 e
 LOS-010. Uma nova candidata precisa incorporar a correção do instalador
-e ter o próprio SHA-256 acompanhado pelas evidências aplicáveis àquela
-imagem. O primeiro boot pelo disco pertence à LOS-012.
+e ter o próprio SHA-256 acompanhado pelas evidências de build, boot
+live e instalação aplicáveis àquela imagem. Preserve a ISO e seu
+manifesto em armazenamento acessível aos próximos ensaios. O primeiro
+boot pelo disco pertence à LOS-012.

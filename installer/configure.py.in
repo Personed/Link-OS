@@ -29,6 +29,7 @@ PACMAN_INCLUDE = f"/etc/pacman.d/{DISTRO}-repo.conf"
 MIB = 1024 * 1024
 MIN_DISK_BYTES = 24 * 1024 * MIB
 COMPRESSION = "compress=zstd:1"
+DISTRO_PACKAGES = (f"{DISTRO}-base", f"{DISTRO}-desktop")
 
 
 def run(*command, capture=False):
@@ -268,6 +269,47 @@ def verify_target(target, disk, username):
         entry.write_text(boot_options(entry.read_text()), encoding="utf-8")
 
 
+def write_repo_config(path, official_conf, repo_path):
+    path.write_text(official_conf.read_text() + (
+        f"\n[{REPO}]\nSigLevel = Required TrustedOnly\nServer = {repo_path.as_uri()}\n"
+    ))
+    path.chmod(0o644)
+
+
+def check_install_dependencies(work, official_conf):
+    db = work / "db"
+    db.mkdir(mode=0o755)
+    config = work / "pacman-preflight.conf"
+    write_repo_config(config, official_conf, LIVE_REPO)
+    pacman = ("pacman", "--config", config, "--dbpath", db)
+    print("Verificando os mirrors do Arch e as dependências da mídia live…", flush=True)
+    # Pacman's download user needs access to the scratch DB but not to private files.
+    work.chmod(0o711)
+    try:
+        try:
+            run(*pacman, "-Sy")
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(
+                "Falha ao sincronizar os bancos de pacotes antes do particionamento. "
+                "Confira a rede, os mirrors do Arch e as assinaturas informadas pelo pacman."
+            ) from exc
+        try:
+            subprocess.run(
+                [*pacman, "-S", "--print", "--noconfirm", *DISTRO_PACKAGES],
+                check=True, text=True, stdout=subprocess.PIPE,
+            )
+        except subprocess.CalledProcessError as exc:
+            if exc.stdout:
+                print(exc.stdout, end="", file=sys.stderr)
+            raise ValueError(
+                "Os mirrors do Arch e o repositório da ISO não resolveram as dependências antes do "
+                "particionamento. Confira a dependência informada pelo pacman e use mirrors "
+                "compatíveis ou uma ISO mais recente."
+            ) from exc
+    finally:
+        work.chmod(0o700)
+
+
 def install_distribution(target, official_conf):
     # Import the public key from the ISO into the new system, alongside its Arch keys.
     run("pacman-key", "--gpgdir", target / "etc/pacman.d/gnupg", "--populate", DISTRO)
@@ -283,12 +325,9 @@ def install_distribution(target, official_conf):
         mounted = True
         run("mount", "-o", "remount,bind,ro", mountpoint)
         visible = Path("/") / staging.relative_to(target)
-        repo_config.write_text(official_conf.read_text() + (
-            f"\n[{REPO}]\nSigLevel = Required TrustedOnly\nServer = file://{visible / 'repo'}\n"
-        ))
-        repo_config.chmod(0o644)
+        write_repo_config(repo_config, official_conf, visible / "repo")
         run("arch-chroot", target, "pacman", "--config", visible / repo_config.name,
-            "-Syu", "--needed", "--noconfirm", f"{DISTRO}-base", f"{DISTRO}-desktop")
+            "-Syu", "--needed", "--noconfirm", *DISTRO_PACKAGES)
     finally:
         repo_config.unlink(missing_ok=True)
         if mounted:
@@ -322,6 +361,12 @@ def unmount_target(target):
 
 def setup(config, disk, username, work):
     official_conf = SUPPORT / "pacman-official.conf"
+    if get_disks().get(disk["name"]) != disk:
+        raise ValueError("A identificação do disco selecionado foi alterada.")
+    validate_disk(disk)
+    wait_for_live_time_sync()
+    check_install_dependencies(work, official_conf)
+
     config_path = work / "user_configuration.json"
     creds_path = work / "user_credentials.json"
     write_json(config_path, config)
@@ -340,23 +385,10 @@ def setup(config, disk, username, work):
     installed = False
     try:
         arguments = ["archinstall", "--config", config_path, "--silent", "--skip-version-check", "--skip-wifi-check"]
-        if get_disks().get(disk["name"]) != disk:
-            raise ValueError("A identificação do disco selecionado foi alterada.")
-        validate_disk(disk)
-        wait_for_live_time_sync()
         target.mkdir()
         target_created = True
         run("mount", "--bind", official_conf, PACMAN_CONF)
         pacman_bound = True
-        # Check the actual mirrors before the first disk write, using a separate sync database.
-        db = work / "db"
-        db.mkdir(mode=0o755)
-        # Allow pacman's dedicated download user to traverse to the disposable database.
-        work.chmod(0o711)
-        try:
-            run("pacman", "--dbpath", db, "-Sy")
-        finally:
-            work.chmod(0o700)
         write_json(creds_path, credentials(username))
         if get_disks().get(disk["name"]) != disk:
             raise ValueError("A identificação do disco selecionado foi alterada.")

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import types
 import unittest
 from unittest.mock import call, patch
@@ -75,14 +76,49 @@ class DiskSelectionTests(unittest.TestCase):
             self.installer.confirm_install(self.disk, layout)
 
 
+class InstallDependencyTests(unittest.TestCase):
+    def test_unsatisfied_dependency_stops_before_mounts_and_credentials(self):
+        installer = load_installer()
+        disk = {"name": "/dev/vda"}
+        detail = ":: unable to satisfy dependency 'qt6-base=6.12.1' required by quickshell-link-os\n"
+        failure = subprocess.CalledProcessError(1, "pacman", output=detail)
+        with (
+            TemporaryDirectory() as directory,
+            patch.object(installer, "get_disks", return_value={disk["name"]: disk}),
+            patch.object(installer, "validate_disk"),
+            patch.object(installer, "wait_for_live_time_sync"),
+            patch.object(installer, "credentials") as credentials,
+            patch.object(installer, "run") as run,
+            patch.object(installer.subprocess, "run", side_effect=failure) as resolve,
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as stderr,
+        ):
+            work = Path(directory)
+            with self.assertRaisesRegex(ValueError, "não resolveram as dependências antes do particionamento"):
+                installer.setup({}, disk, "tester", work)
+
+            config = work / "pacman-preflight.conf"
+            db = work / "db"
+            pacman = ("pacman", "--config", config, "--dbpath", db)
+            self.assertIn("SigLevel = Required TrustedOnly", config.read_text())
+            self.assertIn(f"Server = {installer.LIVE_REPO.as_uri()}", config.read_text())
+            run.assert_called_once_with(*pacman, "-Sy")
+            resolve.assert_called_once_with(
+                [*pacman, "-S", "--print", "--noconfirm", *installer.DISTRO_PACKAGES],
+                check=True, text=True, stdout=subprocess.PIPE,
+            )
+            self.assertEqual(stderr.getvalue(), detail)
+            credentials.assert_not_called()
+            self.assertEqual(work.stat().st_mode & 0o777, 0o700)
+            self.assertCountEqual(work.iterdir(), [config, db])
+
+
 class TargetCleanupTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.installer = load_installer()
 
     def test_stops_target_keyring_before_recursive_unmount(self):
-        from tempfile import TemporaryDirectory
-
         with TemporaryDirectory() as directory, patch.object(self.installer, "run") as run:
             target = Path(directory)
             keyring = target / "etc/pacman.d/gnupg"
