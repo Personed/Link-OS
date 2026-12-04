@@ -346,6 +346,54 @@ A checagem cobre os bancos disponíveis naquele momento. A validação
 de downloads, montagem e escrita da revisão `0.1.0-3` exige novo ensaio
 com o pacote embarcado em uma ISO.
 
+## Teste de boot da ISO alfa no GitHub Actions
+
+Os jobs `packages` e `iso` da execução `47427778746` concluíram com
+`distro-installer 0.1.0-3` e verificaram o bundle assinado. O
+`SHA256SUMS` daquela execução identifica a ISO alfa como
+`d387a2811cfe07b92ed4bb436b9bf5c26caf43145a0dbd636b4f9656b551794f`.
+A revisão do produto usada no build foi
+`5ed5844a34958e0255043b486e73029e88669896`.
+[Execução do Actions](https://github.com/Personed/Link-OS/actions/runs/47427778746)
+
+O job `live-boot` falhou antes de iniciar o convidado. O ZIP de
+diagnóstico tem SHA-256
+`dc7a9bd681c36c083b2114e2a6e76d12cb26cfdf4cda9acb17fe994594fc432b`.
+O `serial.log` está vazio. O `qemu.log` registra a indisponibilidade
+de KVM, a retomada em TCG e `could not load PC BIOS` para
+`OVMF_CODE_4M.fd`. O controlador havia encontrado o caminho do socket
+QMP, mas o QEMU já estava encerrando quando tentou conectar.
+
+O ensaio local reproduziu o erro de `-bios` em contêiner Ubuntu
+24.04.5 com QEMU `8.2.2+ds-0ubuntu1.20` e OVMF `2024.02-2ubuntu0.10`,
+as versões do job. O arquivo de código estava presente e o par de
+imagens tinha 3.653.632 e 540.672 bytes, total de 4 MiB. O teste passa
+o código do firmware em `pflash` somente leitura e cria uma cópia
+gravável e descartável das variáveis UEFI para cada execução.
+
+Com a correção, o OVMF iniciou uma ISO sintética com GRUB EFI, em
+Q35/TCG, com 4 GiB de RAM e dois vCPUs. O monitor QMP registrou
+o estado da VM, capturou a mensagem da mídia de ensaio e encerrou
+com código 0. O QCOW2 vazio de 32 GiB manteve o SHA-256
+`d540e67a60a1b940ac9dda21e516b9570e8db916d2fb1a12766d3d67453cc573`
+e passou em `qemu-img check`. O template das variáveis também
+manteve seu hash. Dois testes adicionais verificaram a repetição
+após recusa temporária de conexão e a exposição da causa de uma
+saída do QEMU antes do boot.
+
+O log `work/los-011-review/uefi-fixture.log` tem SHA-256
+`df6e4928a97da4a0ffa9128fa412e2599ba3aeb9fdaa84c89afb13e13338ce69`.
+A mídia sintética em `work/los-011-review/firmware.A5Okuvgl/fixture.iso`
+tem 22.724.608 bytes e SHA-256
+`c24a97fbdc94367951af7a3db81d93280eab1f8198e0974ae2b3fb1727005be4`.
+
+O download do ZIP completo da alfa recebeu HTTP 403 pelo `gh`.
+O conector do GitHub recusou o arquivo de 2.081.276.572 bytes por
+exceder seu limite de 512 MiB. O ensaio local cobre a inicialização
+do firmware e do monitor com uma mídia sintética. O boot da alfa
+e a instalação em disco ainda precisam ser testados com a ISO
+resultante do workflow.
+
 ## Critérios pendentes
 
 O aceite permanece pendente para a candidata registrada nas LOS-009 e

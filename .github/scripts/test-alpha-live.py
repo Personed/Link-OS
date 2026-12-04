@@ -4,6 +4,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -23,7 +24,10 @@ class Monitor:
         self.command("qmp_capabilities")
 
     def read(self):
-        return json.loads(self.stream.readline())
+        line = self.stream.readline()
+        if not line:
+            raise RuntimeError("O QEMU encerrou a conexão QMP.")
+        return json.loads(line)
 
     def command(self, name, **arguments):
         self.stream.write(json.dumps({"execute": name, "arguments": arguments}) + "\n")
@@ -54,29 +58,58 @@ def capture(monitor, path):
     )
 
 
-iso, output = map(lambda arg: Path(arg).resolve(), sys.argv[1:])
-output.mkdir(parents=True)
-firmware = Path("/usr/share/OVMF/OVMF_CODE_4M.fd")
-disk = output / "blank.qcow2"
-subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), "32G"], check=True)
-before = digest(disk)
-socket_path = output / "qmp.sock"
-with (output / "qemu.log").open("w") as log:
-    vm = subprocess.Popen([
-        "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-m", "4096", "-smp", "2",
-        "-bios", str(firmware), "-boot", "order=d", "-cdrom", str(iso),
-        "-drive", f"if=virtio,format=qcow2,readonly=on,file={disk}",
-        "-nic", "user,model=virtio-net-pci", "-vga", "virtio", "-display", "none",
-        "-serial", f"file:{output / 'serial.log'}",
-        "-qmp", f"unix:{socket_path},server=on,wait=off",
-    ], stdout=log, stderr=subprocess.STDOUT)
-    try:
-        deadline = time.monotonic() + 25
-        while not socket_path.exists() and time.monotonic() < deadline and vm.poll() is None:
-            time.sleep(0.25)
-        with socket.socket(socket.AF_UNIX) as connection:
-            connection.settimeout(10)
+def start_vm(iso, output, disk, socket_path):
+    firmware = Path("/usr/share/OVMF")
+    code = firmware / "OVMF_CODE_4M.fd"
+    template = firmware / "OVMF_VARS_4M.fd"
+    for image in (code, template):
+        if not image.is_file():
+            raise FileNotFoundError(f"Firmware OVMF de 4 MiB ausente: {image}")
+    variables = output / "OVMF_VARS.fd"
+    shutil.copyfile(template, variables)
+    with (output / "qemu.log").open("w") as log:
+        return subprocess.Popen([
+            "qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-m", "4096", "-smp", "2",
+            "-drive", f"if=pflash,unit=0,format=raw,readonly=on,file={code}",
+            "-drive", f"if=pflash,unit=1,format=raw,file={variables}",
+            "-boot", "order=d", "-cdrom", str(iso),
+            "-drive", f"if=virtio,format=qcow2,readonly=on,file={disk}",
+            "-nic", "user,model=virtio-net-pci", "-vga", "virtio", "-display", "none",
+            "-serial", f"file:{output / 'serial.log'}",
+            "-qmp", f"unix:{socket_path},server=on,wait=off",
+        ], stdout=log, stderr=subprocess.STDOUT)
+
+
+def connect_qmp(vm, socket_path, log_path):
+    deadline = time.monotonic() + 25
+    while vm.poll() is None and time.monotonic() < deadline:
+        connection = socket.socket(socket.AF_UNIX)
+        connection.settimeout(10)
+        try:
             connection.connect(str(socket_path))
+        except (FileNotFoundError, ConnectionRefusedError):
+            connection.close()
+            time.sleep(0.25)
+        except OSError:
+            connection.close()
+            raise
+        else:
+            return connection
+    status = vm.poll()
+    reason = "prazo esgotado" if status is None else f"QEMU encerrou com código {status}"
+    details = log_path.read_text(errors="replace").strip()
+    raise RuntimeError(f"QMP indisponível: {reason}. Consulte {log_path}.\n{details}")
+
+
+def check_live(iso, output):
+    output.mkdir(parents=True)
+    disk = output / "blank.qcow2"
+    subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), "32G"], check=True)
+    before = digest(disk)
+    socket_path = output / "qmp.sock"
+    vm = start_vm(iso, output, disk, socket_path)
+    try:
+        with connect_qmp(vm, socket_path, output / "qemu.log") as connection:
             monitor = Monitor(connection)
             deadline = time.monotonic() + 330
             screenshot = output / "live-console.ppm"
@@ -111,3 +144,8 @@ with (output / "qemu.log").open("w") as log:
     if digest(disk) != before:
         raise RuntimeError("O disco virtual anexado em leitura mudou.")
     print(f"Disco descartável preservado com SHA-256 {before}.")
+
+
+if __name__ == "__main__":
+    iso, output = map(lambda arg: Path(arg).resolve(), sys.argv[1:])
+    check_live(iso, output)
