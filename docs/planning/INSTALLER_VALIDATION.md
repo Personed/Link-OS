@@ -394,6 +394,47 @@ do firmware e do monitor com uma mídia sintética. O boot da alfa
 e a instalação em disco ainda precisam ser testados com a ISO
 resultante do workflow.
 
+### Confirmação do console da alfa
+
+A execução posterior à integração do PR #52 verificou a ISO com
+`distro-installer 0.1.0-3` e SHA-256
+`1ba71487b2161bbec3d071352129a086fb36499edd9fa06b9e58c41f097f2212`.
+O OVMF selecionou a entrada UEFI padrão e o console chegou ao login
+automático de `live` no tty2 com o kernel `7.3.6-zen1-2-zen`. A captura
+registrou inicialização do chaveiro pacman em andamento. As mensagens
+do systemd se sobrepuseram às consultas e o OCR apresentou apenas
+o cabeçalho de `findmnt`, sem confirmar o filesystem. O check falhou
+na leitura do console. O ZIP de diagnóstico tem SHA-256
+`7d1a61efb6cdb8030b9a7a7b882d94b59b59bf3f22f60d9bd36aa4fd0ac02077`.
+[Execução do Actions](https://github.com/Personed/Link-OS/actions/runs/47433095169)
+
+O controlador usa OCR para localizar o console tty2. Pelo QMP, pede
+ao shell live que execute uma sondagem e envie o resultado para um
+servidor HTTP temporário no loopback do host, acessível pela rede de
+usuário do QEMU em `10.0.2.2`. O relatório contém o usuário, o kernel,
+o filesystem de `/run/archiso/bootmnt`, a presença de UEFI e do
+marcador do live, e a versão instalada do pacote `distro-installer`.
+O check grava esse resultado em `live-probe.txt` e compara o hash do
+QCOW2 descartável ao encerrar a VM, inclusive após falha da sondagem.
+O roteiro mantém a entrada UEFI padrão e a ISO anexada em leitura.
+A sincronização de horário, o bootstrap do chaveiro e a instalação
+em disco exigem seus próprios ensaios.
+
+Em QEMU 10.0.13 TCG, um convidado Arch de controle executou a mesma
+sondagem pelo tty2. O `curl` leu o script via HTTP 200 e entregou o
+relatório via HTTP 204. O relatório confirmou a montagem da mídia
+sintética em ISO9660. O check recusou o controle, que usava `root`,
+kernel `7.3.6-arch1-2` e boot direto, sem UEFI. O arquivo base do disco
+manteve tamanho e data de modificação com `-snapshot`. Em teste
+local do protocolo, a sonda aceitou o relatório esperado e recusou
+usuário, kernel, filesystem, UEFI ou marcador do live divergentes.
+Os logs estão em `work/los-011-review/`.
+
+| Log | SHA-256 |
+| --- | --- |
+| `live-probe-host.log` | `87615036380b60ff6fa37c5c08623a5b6dcc8cf24099b875da8fcff30e6d5a7a` |
+| `live-probe-vm.log` | `4f20179eb23c9956d3861e2799d994b89b31406a2d85bbd222168fffe213e77f` |
+
 ### Transporte da ISO alfa
 
 O job `iso` publica `iso-los-011-alpha1-<tentativa>-metadata` com as assinaturas,
