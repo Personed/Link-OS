@@ -134,6 +134,18 @@
       "summary": "A ISO candidata iniciou por UEFI em QEMU TCG com 4, 8 e 16 GiB. O terminal Alacritty funcionou no Hyprland, a rede virtual respondeu a DNS, NTP e HTTP e o Archive respondeu HTTPS 200 por meio do proxy em 16 GiB. O instalador verificou a assinatura do banco e foi cancelado na seleção do disco. As três sessões voltaram ao tuigreet, desligaram por ACPI e preservaram os hashes dos discos vazios. O relatório docs/planning/LIVE_BOOT_VALIDATION.md registra a espera por NTP, os limites de rede, as capturas e os logs.",
       "artifactSha256": "35c3eed85daaa4326d2c4acc295fd2e039bb2b39b6d16e05804cfcc945e41e47"
     },
+    "LOS-011": {
+      "status": "pending",
+      "commit": "c8ab549804ba891ac522175ed47e77dd1af40cad",
+      "environment": "vm",
+      "validatedAt": "2026-12-04T09:22:54-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/11",
+        "https://github.com/Personed/Link-OS/blob/main/docs/planning/ISO_BUILD_VALIDATION.md",
+        "https://archive.archlinux.org/repos/2026/12/03/extra/os/x86_64/archinstall-4.5-1-any.pkg.tar.zst"
+      ],
+      "summary": "O perfil passou no Archinstall 4.5-1 em contêiner, com setores de 512 e 4096 bytes simulados. Em QEMU, a seleção omitiu discos inelegíveis, mostrou o layout e recusou a confirmação incorreta, com os dois discos vazios intactos. A ISO da LOS-009 e da LOS-010 estava indisponível. Seguem pendentes a instalação integral, a inspeção do destino e os diagnósticos sanitizados da instalação, conforme docs/planning/INSTALLER_VALIDATION.md."
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
