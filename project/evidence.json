@@ -136,16 +136,17 @@
     },
     "LOS-011": {
       "status": "pending",
-      "commit": "8b56df38369b373419c3e04fd21b51a570952a65",
+      "commit": "7ff344283abf0e89cc9c9c181494e390fb61fc58",
       "environment": "vm",
-      "validatedAt": "2026-12-04T16:39:24-03:00",
+      "validatedAt": "2026-12-04T18:00:06-03:00",
       "links": [
         "https://github.com/Personed/Link-OS/issues/11",
+        "https://github.com/Personed/Link-OS/pull/51",
         "https://github.com/Personed/Link-OS/blob/main/docs/planning/ISO_BUILD_VALIDATION.md",
         "https://archive.archlinux.org/repos/2026/12/03/extra/os/x86_64/archinstall-4.5-1-any.pkg.tar.zst"
       ],
-      "summary": "A ISO de desenvolvimento iniciou em QEMU UEFI. O dry-run e o cancelamento preservaram o disco. A reinstalação do zero com o wrapper 5a1a733 montado em RAM retornou código 0, desmontou o destino e passou na inspeção em leitura de GPT, ESP, Btrfs, conta, locale, rede e boot. O HTTP 503 controlado retornou código 1 com diagnóstico privado, e as verificações de senha e hash passaram nos ensaios finais. A candidata registrada segue indisponível. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
-      "artifactSha256": "2e2a003e89ba81b4629ccedc67b48465d9e0457c49d879b062653b078ba5418b"
+      "summary": "A ISO de desenvolvimento com distro-installer 0.1.0-2 iniciou pela entrada UEFI padrão até o tuigreet. O dry-run e o cancelamento preservaram o disco. A instalação em QEMU retornou código 0 e a inspeção em leitura conferiu GPT, ESP FAT32, Btrfs com Zstd, conta, locale, rede e boot. Na mesma ISO, o HTTP 503 controlado retornou código 1 e preservou o diagnóstico do pacstrap. Os dois ensaios liberaram as montagens e passaram na busca por credenciais sintéticas nos logs privados. A candidata registrada segue indisponível. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
+      "artifactSha256": "92e1ccebf9d9f125a8e2267bb6eaabf39e18f794072fe19bc2488299f07f332e"
     },
     "LOS-036": {
       "status": "passed",

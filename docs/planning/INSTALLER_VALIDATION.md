@@ -195,6 +195,120 @@ O console sanitizado ficou em `work/los-011/rebuild/install-vm/run.t2DYHQWN/cons
 SHA-256 `6c6b108fb9c40c17c5c4d98229a61985a83f3ce9b77611e40638242b4b6645eb`.
 O disco de falha foi preservado após o desligamento normal.
 
+## Instalador corrigido no repositório de desenvolvimento
+
+O commit `7ff344283abf0e89cc9c9c181494e390fb61fc58` separa a revisão
+de empacotamento do instalador. O build nativo dos oito pacotes próprios
+confirmou `distro-installer 0.1.0-2`, `distroctl 0.1.0-2` e os demais
+em `0.1.0-1`.
+
+O repositório de desenvolvimento foi refeito com `distro-installer 0.1.0-2`.
+Os outros 19 pacotes e suas assinaturas permaneceram idênticos aos do
+repositório anterior. A verificação independente conferiu as assinaturas
+dos 20 pacotes e dos dois bancos com a chave pública
+`D1E41DF4A9BC1D3180ED5840784C7393255A103C`. O pacote novo tem SHA-256
+`e631003384cf7816a9904597bd2f6d20ae84c8bca55c093456ddcf990899c59e`.
+Seu `configure.py` e seu perfil coincidiram byte a byte com os arquivos
+renderizados. O repositório assinado ficou em
+`work/los-011/packaged/components/component-repo.tar`, SHA-256
+`83a8c0eb4987f1388b07d828df3c85b856f0a5d434ca7742654a8bc78ca64b74`.
+
+## ISO com o instalador empacotado
+
+O Archiso 92 montou a mídia com a árvore de `7ff3442` e os bancos
+oficiais do snapshot de 3 de dezembro de 2026. O builder descartável
+usou `SOURCE_DATE_EPOCH=1796347836` e o cache verificado dos pacotes
+oficiais em leitura. A ISO tem 1.957.998.592 bytes e SHA-256
+`92e1ccebf9d9f125a8e2267bb6eaabf39e18f794072fe19bc2488299f07f332e`.
+O manifesto de 651 entradas tem SHA-256
+`33f23a54239b1de5d87707d663e457582fe6375af9ecf4a9131ed42705d81ce0`.
+A única mudança de versão é o `distro-installer`, de `0.1.0-1` para
+`0.1.0-2`.
+
+No host, o `xorriso` conferiu o catálogo UEFI e o `unsquashfs` conferiu
+o wrapper, o perfil e o pacote assinado diretamente dentro da ISO.
+Esses três arquivos coincidiram com os hashes dos componentes
+verificados. O log do build está em
+`work/los-011/packaged/builder/full.log` e a conferência da mídia em
+`work/los-011/packaged/builder/verify-artifact.log`.
+
+A ISO nova está em armazenamento temporário. Para preservá-la com o
+espaço disponível, o ensaio gerou o delta VCDIFF de 797.310 bytes em
+`work/los-011/packaged/distro-installer-0.1.0-2.iso.vcdiff`, SHA-256
+`b7e6c1bac5ebc1cbe79e125ae393d2d9fa308d6d95b5333a0ed5dc2729bec50f`.
+A restauração a partir da ISO de desenvolvimento `2e2a003e…` produziu
+em fluxo o mesmo SHA-256 da nova ISO.
+
+```bash
+xdelta3 -d -D -R -c -s work/los-011/rebuild/builder/results/distro-0.1.0-x86_64.iso \
+  work/los-011/packaged/distro-installer-0.1.0-2.iso.vcdiff | sha256sum
+```
+
+### Boot padrão da mídia em VM
+
+Uma VM QEMU TCG com OVMF e 4 GiB iniciou pela entrada UEFI padrão.
+O sistema montou o SquashFS, iniciou o NetworkManager e apresentou o
+login automático `live` no tty2. A rede de usuário manteve o DHCP da
+mídia. O DNS de teste no host encaminhou a consulta ao pool de tempo do
+Arch para o servidor SNTP local, e o console confirmou a sincronização.
+A captura final confirmou que o `pacman-init` terminou e que o sistema
+chegou ao `tuigreet`. O controlador não conseguiu concluir as consultas
+no tty2 antes de a interface mudar para o `tuigreet`.
+
+A VM encerrou por ACPI. O QCOW2 anexado em leitura manteve o SHA-256
+`d540e67a60a1b940ac9dda21e516b9570e8db916d2fb1a12766d3d67453cc573`.
+O console sanitizado ficou em
+`work/los-011/packaged/install-vm/run.4MzY9dHc/default-live-observations.log`,
+SHA-256 `f916fc2f643638a1c671c328249dd21c5259731c0acc8268666d3bca4aadca21`.
+
+### Instalação com o pacote da mídia
+
+Uma segunda VM OVMF, com 3 GiB e um QCOW2 vazio de 32 GiB, usou a
+mesma ISO em leitura. O console serial, a rede de teste e o espelho
+fixado serviram para conduzir a instalação. O live confirmou
+`distro-installer 0.1.0-2` e usou o wrapper e o perfil do SquashFS,
+com os mesmos hashes dos arquivos renderizados. O `--dry-run` validou
+o perfil. O QMP e as consultas ao disco confirmaram zero gravações
+até a aceitação de `APAGAR /dev/vda`.
+
+O instalador gravou 158 pacotes da base e 436 do desktop, retornou
+código 0 e liberou o destino, as montagens do live e o workspace de
+credenciais. A inspeção em leitura confirmou GPT, ESP FAT32 de 1 GiB,
+`@` e `@home` com `compress=zstd:1`, o locale `pt_BR.UTF-8`, o teclado
+`br-abnt2` e o fuso `America/Sao_Paulo`. Conferiu também a conta `wheel`
+com acesso por `sudo`, NetworkManager, greetd e timesyncd habilitados,
+o kernel e initramfs do `linux-zen`, o binário EFI de fallback e a
+entrada do systemd-boot.
+
+O log do Archinstall no destino tinha modo `0600` e 23.567 bytes.
+A busca pela senha sintética e pelo hash yescrypt cadastrado deu
+resultado negativo. O SHA-256 do log é
+`eac3d972873fdd640ce2350802da77871552536f6a1717cdb31e7adf5b220bba`.
+O console sanitizado está em
+`work/los-011/packaged/install-vm/run.lm5gORLl/console.log`, SHA-256
+`8601ba8c97c955e6690072b40f6ce11b6420c4b3e1eb80fa6432854b37a95ab7`.
+A VM desligou normalmente. O QCOW2 instalado tem SHA-256
+`0eb95d8f18389d133187f494b8db1193a7cda47975bb8f83864250a88dad56f1`,
+com zero erros no `qemu-img check` registrado em `disk-check.json`.
+
+### Falha controlada com o pacote da mídia
+
+Uma terceira VM com a mesma ISO e um QCOW2 novo de 32 GiB recebeu
+os bancos oficiais fixados. O espelho devolveu HTTP 503 aos pedidos
+de pacotes. Após a criação da GPT, o `pacstrap` falhou no download
+e o instalador retornou código 1. O teste confirmou a remoção do
+destino, das montagens do live e do workspace de credenciais.
+
+O diagnóstico de 19.973 bytes, pertencente ao root e com modo `0600`,
+identificou o `pacstrap`. A busca pela senha sintética e por hashes
+yescrypt deu resultado negativo. O log tem SHA-256
+`36c81550271d131c5828aeca838678b2babb19ca93f3570a3e92e4855cde1e31`.
+O console sanitizado está em
+`work/los-011/packaged/install-vm/run.MWRS5qqI/console.log`, SHA-256
+`7eb7232069efb4ed017c2d97217a0c1d3af93b3d9490a62dc54eec91687190a3`.
+A VM desligou normalmente, e o `qemu-img check` conferiu o disco de
+falha com zero erros.
+
 ## Critérios pendentes
 
 O aceite permanece pendente para a candidata registrada nas LOS-009 e
