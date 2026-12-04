@@ -17,6 +17,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 REPO_FILE = "pacman-repo.tar"
 META_FILES = {"packages.txt", "sources.json", "build-info.json", "release-notes.md"}
+RESERVED_FILES = META_FILES | {REPO_FILE, "SHA256SUMS", "SHA256SUMS.sig"}
 FINGERPRINT_PATTERN = r"[0-9A-F]{40}"
 SAFE_FILE = r"[A-Za-z0-9][A-Za-z0-9._+~-]*"
 
@@ -107,15 +108,19 @@ def prepare(args):
     iso = iso_file(args.iso)
     check_efi(iso)
     require((args.iso / "packages.txt").stat().st_size > 0, "inventário de pacotes vazio")
-    repo_files, repo_inputs = repo_entries(args.repo, args.repo_name, args.key_file)
-    args.output.mkdir(parents=True, exist_ok=False)
+    repository_key = args.repo / args.repository_key_file
+    artifact_key = args.artifact_public_key or repository_key
+    repo_files, repo_inputs = repo_entries(args.repo, args.repo_name, args.repository_key_file)
     with tempfile.TemporaryDirectory(prefix="distro-verify-") as tmp:
         home = Path(tmp)
-        import_key(home, args.repo / args.key_file, args.fingerprint)
+        import_key(home, repository_key, args.repository_fingerprint)
         for path in repo_files:
-            verify_signature(home, path, args.fingerprint)
+            verify_signature(home, path, args.repository_fingerprint)
+        if args.artifact_public_key is not None:
+            import_key(home, artifact_key, args.fingerprint)
 
     # Follow the repo-add aliases when packaging, so S3 receives bytes, not symlinks.
+    args.output.mkdir(parents=True, exist_ok=False)
     archive = args.output / REPO_FILE
     with tarfile.open(archive, "w", dereference=True) as bundle:
         for path in repo_inputs:
@@ -124,8 +129,10 @@ def prepare(args):
     iso_out = args.output / iso.name
     shutil.copyfile(iso, iso_out)
     sign(iso_out, args.fingerprint)
-    for source in (args.iso / "packages.txt", args.repo / args.key_file):
-        shutil.copyfile(source, args.output / source.name)
+    shutil.copyfile(args.iso / "packages.txt", args.output / "packages.txt")
+    shutil.copyfile(repository_key, args.output / args.repository_key_file)
+    if args.artifact_public_key is not None:
+        shutil.copyfile(artifact_key, args.output / args.key_file)
 
     revision = run("git", "rev-parse", "HEAD")
     source_info = args.repo.parent / "source-info.json"
@@ -143,6 +150,7 @@ def prepare(args):
         "repository": args.repo_url,
         "repository_archive_sha256": digest(archive),
         "signing_fingerprint": args.fingerprint,
+        "repository_signing_fingerprint": args.repository_fingerprint,
         "toolchain": {
             "packages": (args.repo.parent / "package-build-tools.txt").read_text(encoding="utf-8").splitlines(),
             "iso": (args.iso / "iso-build-tools.txt").read_text(encoding="utf-8").splitlines(),
@@ -155,18 +163,19 @@ def prepare(args):
         f"Imagem UEFI x86_64 para a edição Hyprland e Caelestia.\n\n"
         f"- Commit `{revision}`\n"
         f"- Repositório pacman `{args.repo_url}`\n"
-        f"- Fingerprint OpenPGP `{args.fingerprint}`\n\n"
+        f"- Fingerprint OpenPGP dos artefatos `{args.fingerprint}`\n"
+        f"- Fingerprint OpenPGP do pacman `{args.repository_fingerprint}`\n\n"
         "Consulte `packages.txt`, `sources.json` e `build-info.json` para auditar a construção. "
         "As evidências de instalação, atualização e hardware estão em `docs/VALIDATION.md`.\n"
     )
     (args.output / "release-notes.md").write_text(notes, encoding="utf-8")
 
-    files = META_FILES | {iso.name, args.key_file}
+    files = META_FILES | {iso.name, args.key_file, args.repository_key_file}
     manifest = args.output / "SHA256SUMS"
     checksums = "".join(f"{digest(args.output / name)}  {name}\n" for name in sorted(files))
     manifest.write_text(checksums, encoding="ascii")
     sign(manifest, args.fingerprint)
-    verify(args.output, args.key_file, args.fingerprint, internal=True)
+    verify(args, args.output, internal=True)
 
 
 def import_key(home, public_key, fingerprint):
@@ -179,14 +188,14 @@ def import_key(home, public_key, fingerprint):
     run("gpg", "--batch", "--homedir", str(home), "--import", str(public_key))
 
 
-def verify(directory, key_file, fingerprint, internal):
+def verify(args, directory, internal, expected_tag=None, expected_commit=None):
     iso = iso_file(directory)
     with tempfile.TemporaryDirectory(prefix="distro-verify-") as tmp:
         home = Path(tmp)
-        import_key(home, directory / key_file, fingerprint)
-        verify_signature(home, directory / "SHA256SUMS", fingerprint)
-        verify_signature(home, iso, fingerprint)
-    expected = META_FILES | {iso.name, key_file}
+        import_key(home, directory / args.key_file, args.fingerprint)
+        verify_signature(home, directory / "SHA256SUMS", args.fingerprint)
+        verify_signature(home, iso, args.fingerprint)
+    expected = META_FILES | {iso.name, args.key_file, args.repository_key_file}
     manifest = (directory / "SHA256SUMS").read_text(encoding="ascii")
     for line in manifest.splitlines():
         match = re.fullmatch(fr"([0-9a-f]{{64}})  ({SAFE_FILE})", line)
@@ -196,9 +205,21 @@ def verify(directory, key_file, fingerprint, internal):
         require(digest(directory / name) == checksum, f"checksum incorreto: {name}")
         expected.remove(name)
     require(not expected, f"entradas ausentes em SHA256SUMS: {', '.join(sorted(expected))}")
+    separate_keys = args.repository_key_file != args.key_file
+    if separate_keys:
+        with tempfile.TemporaryDirectory(prefix="distro-verify-") as tmp:
+            import_key(Path(tmp), directory / args.repository_key_file, args.repository_fingerprint)
+    metadata = json.loads((directory / "build-info.json").read_text(encoding="utf-8"))
+    if separate_keys:
+        require(metadata.get("signing_fingerprint") == args.fingerprint
+                and metadata.get("repository_signing_fingerprint") == args.repository_fingerprint,
+                "os fingerprints registrados no bundle diferem das chaves verificadas")
+    if expected_tag is not None:
+        require(metadata.get("tag") == expected_tag, "a tag assinada difere da tag esperada")
+    if expected_commit is not None:
+        require(metadata.get("commit") == expected_commit, "o commit assinado difere do commit esperado")
     if internal:
-        metadata = json.loads((directory / "build-info.json").read_text(encoding="utf-8"))
-        require(digest(directory / REPO_FILE) == metadata["repository_archive_sha256"],
+        require(digest(directory / REPO_FILE) == metadata.get("repository_archive_sha256"),
                 "checksum incorreto do arquivo pacman")
     print(f"Assinaturas e checksums verificados para {iso.name}.")
 
@@ -215,19 +236,42 @@ def main():
     build.add_argument("--repo-name", required=True)
     build.add_argument("--repo-url", required=True)
     build.add_argument("--tag", required=True)
+    build.add_argument("--artifact-public-key", type=lambda path: Path(path).resolve(),
+                       help="chave pública separada para ISO e checksums")
     check = subparsers.add_parser("verify")
     check.add_argument("directory", type=lambda path: Path(path).resolve())
     check.add_argument("--internal", action="store_true", help="verificar também o arquivo pacman")
+    check.add_argument("--expected-tag")
+    check.add_argument("--expected-commit")
+    for command in (build, check):
+        command.add_argument("--repository-key-file")
+        command.add_argument("--repository-fingerprint")
     args = parser.parse_args()
     try:
-        require(re.fullmatch(SAFE_FILE, args.key_file), "nome do arquivo da chave inválido")
+        require(re.fullmatch(SAFE_FILE, args.key_file) and args.key_file not in RESERVED_FILES
+                and not args.key_file.endswith((".iso", ".iso.sig")), "nome do arquivo da chave inválido")
         require(re.fullmatch(FINGERPRINT_PATTERN, args.fingerprint),
-                "DISTRO_SIGNING_FINGERPRINT deve conter 40 dígitos hexadecimais maiúsculos")
+                "o fingerprint dos artefatos deve conter 40 dígitos hexadecimais maiúsculos")
+        separate_keys = args.repository_key_file is not None or args.repository_fingerprint is not None
+        if separate_keys:
+            require(args.repository_key_file and re.fullmatch(SAFE_FILE, args.repository_key_file)
+                    and args.repository_key_file not in RESERVED_FILES
+                    and not args.repository_key_file.endswith((".iso", ".iso.sig"))
+                    and args.repository_key_file != args.key_file,
+                    "as chaves públicas do pacman e dos artefatos precisam de nomes distintos e válidos")
+            require(args.repository_fingerprint and re.fullmatch(FINGERPRINT_PATTERN, args.repository_fingerprint)
+                    and args.repository_fingerprint != args.fingerprint,
+                    "pacman e artefatos precisam de fingerprints distintos de 40 dígitos hexadecimais maiúsculos")
+        else:
+            args.repository_key_file = args.key_file
+            args.repository_fingerprint = args.fingerprint
         if args.command == "prepare":
+            require((args.artifact_public_key is not None) == separate_keys,
+                    "para separar as chaves, informe --artifact-public-key e os parâmetros do repositório")
             require(re.fullmatch(SAFE_FILE, args.repo_name), "nome do repositório inválido")
             prepare(args)
         else:
-            verify(args.directory, args.key_file, args.fingerprint, args.internal)
+            verify(args, args.directory, args.internal, args.expected_tag, args.expected_commit)
     except (ValueError, OSError, tarfile.TarError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"prepare-release: {error}\n")
 

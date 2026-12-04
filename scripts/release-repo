@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -38,6 +39,14 @@ def fetch(url, target):
     return subprocess.check_output(command, text=True)
 
 
+def verification_keyring(scratch, public_key):
+    keyring = scratch / "verify.gpg"
+    subprocess.run([
+        "gpg", "--batch", "--homedir", str(scratch), "--dearmor", "--output", str(keyring), str(public_key),
+    ], check=True)
+    return keyring
+
+
 def reuse(args):
     public_key = args.directory / args.key_file
     packages = sorted(args.directory.glob("*.pkg.tar.zst"))
@@ -45,10 +54,7 @@ def reuse(args):
     reused = []
     with tempfile.TemporaryDirectory(prefix="distro-reuse-") as tmp:
         scratch = Path(tmp)
-        subprocess.run([
-            "gpg", "--batch", "--homedir", tmp, "--dearmor", "--output",
-            str(scratch / "verify.gpg"), str(public_key),
-        ], check=True)
+        keyring = verification_keyring(scratch, public_key)
         for package in packages:
             require(re.fullmatch(SAFE_FILE, package.name), f"nome inválido: {package.name}")
             archive = scratch / package.name
@@ -60,7 +66,7 @@ def reuse(args):
             status = fetch(f"{args.repo_url}/{archive.name}", archive)
             require(status == "200", f"HTTP {status} ao consultar {archive.name}")
             subprocess.run([
-                "gpgv", "--keyring", str(scratch / "verify.gpg"), str(signature), str(archive),
+                "gpgv", "--keyring", str(keyring), str(signature), str(archive),
             ], check=True)
             shutil.copyfile(archive, package)
             shutil.copyfile(signature, package.with_name(signature.name))
@@ -120,6 +126,8 @@ def check_order(args, marker, current):
     require(old <= new, f"{previous['tag']} já é mais nova que {current['tag']}")
     if old == new:
         require(previous["commit"] == current["commit"], "a tag já aponta para outro commit")
+        require(previous["repository_archive_sha256"] == current["repository_archive_sha256"],
+                "a tag já está associada a outro arquivo pacman; reutilize o bundle original")
 
 
 def unpack(bundle, directory):
@@ -177,10 +185,18 @@ def activate(args, updates, marker, state, target):
 
 
 def publish(args):
-    subprocess.run([
-        str(SCRIPT / "prepare-release"), "--key-file", args.key_file, "verify",
-        str(args.directory), "--internal",
-    ], check=True)
+    command = [str(SCRIPT / "prepare-release"), "--key-file", args.artifact_key_file or args.key_file]
+    if args.artifact_key_file is not None:
+        command.extend(("--fingerprint", args.artifact_fingerprint))
+    command.extend(("verify", str(args.directory), "--internal"))
+    if args.artifact_key_file is not None:
+        command.extend(("--repository-key-file", args.key_file,
+                        "--repository-fingerprint", os.environ.get("DISTRO_SIGNING_FINGERPRINT", "")))
+    if args.expected_tag is not None:
+        command.extend(("--expected-tag", args.expected_tag))
+    if args.expected_commit is not None:
+        command.extend(("--expected-commit", args.expected_commit))
+    subprocess.run(command, check=True)
     metadata = json.loads((args.directory / "build-info.json").read_text(encoding="utf-8"))
     require(metadata["repository"] == args.repo_url, "endpoint do repositório difere do build")
     version(metadata["tag"])
@@ -189,7 +205,6 @@ def publish(args):
         marker = scratch / "release.json"
         release = {"tag": metadata["tag"], "commit": metadata["commit"],
                    "repository_archive_sha256": metadata["repository_archive_sha256"]}
-        check_order(args, marker, release)
         tree = scratch / "repo"
         tree.mkdir()
         files = unpack(args.directory / "pacman-repo.tar", tree)
@@ -199,6 +214,14 @@ def publish(args):
         signatures = [f"{name}.sig" for name in packages]
         require(packages and files.keys() == set(aliases + packages + signatures),
                 "o arquivo pacman deve conter banco, chave e pares pacote/assinatura")
+        public_key = args.directory / args.key_file
+        require(digest(files[args.key_file]) == digest(public_key),
+                "a chave pública dentro do arquivo pacman difere da chave verificada no bundle")
+        keyring = verification_keyring(scratch, public_key)
+        for name in packages + [f"{args.repo_name}.db", f"{args.repo_name}.files"]:
+            subprocess.run(["gpgv", "--keyring", str(keyring), str(files[f"{name}.sig"]), str(files[name])],
+                           check=True)
+        check_order(args, marker, release)
         target = scratch / "verify-download"
         for name in packages + signatures:
             put(args, files[name])
@@ -220,6 +243,10 @@ def main():
     publish_parser.add_argument("--repo-name", required=True)
     publish_parser.add_argument("--bucket", required=True)
     publish_parser.add_argument("--prefix", required=True)
+    publish_parser.add_argument("--artifact-key-file")
+    publish_parser.add_argument("--artifact-fingerprint")
+    publish_parser.add_argument("--expected-tag")
+    publish_parser.add_argument("--expected-commit")
     args = parser.parse_args()
     try:
         url = urlsplit(args.repo_url)
@@ -230,6 +257,8 @@ def main():
         if args.command == "reuse":
             reuse(args)
         else:
+            require((args.artifact_key_file is None) == (args.artifact_fingerprint is None),
+                    "informe juntos --artifact-key-file e --artifact-fingerprint")
             require(re.fullmatch(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", args.prefix),
                     "prefixo S3 inválido")
             publish(args)
