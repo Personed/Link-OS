@@ -394,6 +394,43 @@ do firmware e do monitor com uma mídia sintética. O boot da alfa
 e a instalação em disco ainda precisam ser testados com a ISO
 resultante do workflow.
 
+### Transporte da ISO alfa
+
+O job `iso` publica `iso-los-011-alpha1-<tentativa>-metadata` com as assinaturas,
+as chaves públicas, os manifestos e `ISO_PARTS.sha256`. A imagem é
+dividida em partes de até 480 MiB em ZIPs individuais com nomes
+`iso-los-011-alpha1-<tentativa>-part-00` a `iso-los-011-alpha1-<tentativa>-part-04`, conforme
+o tamanho da imagem. A retenção desses artefatos continua em sete
+dias. O limite por parte deixa margem para os metadados ZIP no
+download pelo conector do GitHub.
+
+O job de boot baixa os artefatos da tentativa que produziu a ISO, confere o
+manifesto das partes e recompõe a imagem em ordem numérica. O
+`scripts/prepare-release verify --internal` confere a assinatura da
+ISO, o `SHA256SUMS` assinado, a tag, o commit e o digest do arquivo
+do pacman antes de iniciar o QEMU. Os fingerprints são propagados
+pelo job `iso` e registrados no log dessa execução.
+
+Para reconstituir a imagem para um teste local, extraia os ZIPs da
+mesma tentativa em um diretório. Confira o `ISO_PARTS.sha256`, concatene
+os arquivos `distro-0.1.0-x86_64.iso.part-*` em ordem numérica e aplique
+a [verificação do bundle](../RELEASE.md#verificar-um-bundle-baixado),
+com os fingerprints registrados na execução e o modo `--internal`.
+
+O ensaio local executou os trechos Bash da divisão e da remontagem
+com um arquivo sintético assinado de 2.147.483.647 bytes. Os cinco
+ZIPs de teste usaram armazenamento sem compressão. O maior tinha
+503.316.640 bytes. O SHA-256 original e o remontado coincidiram em
+`eb57cced5ef9f117543d0d7c6bb77bda0b83ceeb11f87dccbe25eb88e0582add`.
+A remontagem recusou partes ausentes, extras ou alteradas. Também
+recusou uma parte adulterada com o manifesto de transporte recalculado,
+um commit divergente e um fingerprint diferente do esperado. A
+seleção dos nomes incluiu somente a tentativa que produziu a ISO.
+O log `work/los-011-review/iso-transfer.log` tem SHA-256
+`feec4d798c021b6ea9bf9978f3f2c25fd640c751f80bf1cb24210d6d119f053e`.
+O ensaio comprova a remontagem e a verificação local. O upload e o
+download dos ZIPs pelo Actions ainda precisam ser exercitados com a alfa.
+
 ## Critérios pendentes
 
 O aceite permanece pendente para a candidata registrada nas LOS-009 e
