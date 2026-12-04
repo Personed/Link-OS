@@ -10,7 +10,6 @@ gptfdisk
 intel-ucode
 mkinitcpio
 mkinitcpio-archiso
-mkinitcpio-nfs-utils
 parted
 sudo
 usbutils

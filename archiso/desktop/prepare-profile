@@ -25,6 +25,9 @@ profile=$(realpath -m -- "$4")
 cp -a -- "$releng" "$profile"
 airootfs="$profile/airootfs"
 systemd="$airootfs/etc/systemd/system"
+# Match the UEFI media's boot modes while keeping the archiso media and loop hooks.
+sed -i -E '/^HOOKS=\(/ s/ (memdisk|archiso_pxe_[[:alnum:]_]+)\b//g' \
+    "$airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 rm -rf -- "$profile/syslinux" "$profile/grub" "$airootfs/etc/systemd/network" \
     "$airootfs/etc/systemd/networkd.conf.d" "$systemd/cloud-init.target.wants" \
     "$systemd/getty@tty1.service.d" "$systemd/network-online.target.wants" \
