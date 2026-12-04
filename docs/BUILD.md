@@ -102,6 +102,7 @@ O primeiro comando verifica a chave, as assinaturas do repositório e o arquivo-
 O perfil UEFI mantém os hooks `archiso` e `archiso_loop_mnt` do
 releng. A preparação remove os hooks de MEMDISK e PXE do initramfs.
 O SquashFS da sessão live usa compressão Zstd nível 9.
+[Ensaios de construção e reconstrução](planning/ISO_BUILD_VALIDATION.md)
 
 A configuração do instalador foi conferida com Archinstall 4.5 no commit
 `78982a624824aa415f59bf88c515676a589e3c55`. O arquivo-fonte desse commit teve

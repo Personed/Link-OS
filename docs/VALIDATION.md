@@ -2,6 +2,8 @@
 
 Verificações executadas em 3 de dezembro de 2026. O checkout começou sem commits ou arquivos do projeto. O host é Debian 13 x86_64, com kernel `6.18.64`. Os testes de pacman usaram um contêiner Arch oficial e descartável. Os discos e o boot do host permaneceram fora dos testes.
 
+A primeira ISO de desenvolvimento é registrada no [relatório da LOS-009](planning/ISO_BUILD_VALIDATION.md).
+
 ## Nível 1 · Local
 
 | Verificação | Resultado observado |

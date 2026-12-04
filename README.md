@@ -8,7 +8,7 @@ Distribuição Arch Linux para desktop e jogos, com Hyprland, Caelestia, zram Zs
 
 O código da distro e a integração experimental do Unify estão publicados no [commit inicial](https://github.com/Personed/Link-OS/commit/700c2130cb50c2fd8272983a82903339642649be). O planejamento registra essa entrega como **publicada, aguardando auditoria**. As issues e o site relacionam os próximos passos às evidências que ainda precisam ser produzidas ou revisadas.
 
-Ainda não há uma ISO validada por este planejamento. O painel distingue tarefas concluídas de critérios comprovados e mostra quando não existem evidências de build, instalação ou uso diário.
+A primeira ISO de desenvolvimento foi construída em ambiente descartável. O painel acompanha os critérios de boot, instalação e uso diário. [Relatório da LOS-009](docs/planning/ISO_BUILD_VALIDATION.md)
 
 Os testes iniciais da distro serão em máquinas virtuais. O hardware previsto para uma fase futura é **Ryzen 5 4600G, 16 GB de RAM e Radeon RX 580 de 8 GB**. A máquina principal não participa da etapa atual.
 

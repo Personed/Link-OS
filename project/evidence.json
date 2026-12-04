@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "candidate": {
-    "version": null,
-    "sha256": null,
-    "commit": null,
+    "version": "0.1.0",
+    "sha256": "35c3eed85daaa4326d2c4acc295fd2e039bb2b39b6d16e05804cfcc945e41e47",
+    "commit": "b2aa7ace04f8673bef671209a3d8893ab5d08348",
     "releaseUrl": null
   },
   "taskEvidence": {
@@ -105,6 +105,18 @@
         "https://archive.archlinux.org/repos/2026/12/03/"
       ],
       "summary": "O relatório docs/planning/REPOSITORY_TRUST_VALIDATION.md identifica os 20 pacotes reassinados, os bancos e o fingerprint de desenvolvimento. Em QEMU TCG, as unidades do perfil inicializaram a confiança no live e o instalador empacotado importou a chave no destino separado. O pacman verificou a instalação e o endpoint HTTP persistente. A chave desconhecida, a assinatura inválida do banco e um pacote alterado foram recusados com saída 1. O ensaio de componentes terminou com código 0 e desligamento normal."
+    },
+    "LOS-009": {
+      "status": "passed",
+      "commit": "b2aa7ace04f8673bef671209a3d8893ab5d08348",
+      "environment": "vm",
+      "validatedAt": "2026-12-03T23:30:57-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/9",
+        "https://archive.archlinux.org/repos/2026/12/03/"
+      ],
+      "summary": "Geradas e conferidas duas ISOs UEFI de desenvolvimento em VM Arch. O inventário de 651 pacotes, a partição EFI, o kernel e o initramfs coincidiram. Os SHA-256 das imagens divergem por metadados do ISO 9660 e pelo cache auxiliar do ldconfig dentro do SquashFS. O bundle local assinado da primeira ISO passou em prepare-release e verify --internal. O relatório em docs/planning/ISO_BUILD_VALIDATION.md identifica os arquivos, as entradas, as comparações e os logs.",
+      "artifactSha256": "35c3eed85daaa4326d2c4acc295fd2e039bb2b39b6d16e05804cfcc945e41e47"
     },
     "LOS-036": {
       "status": "passed",
