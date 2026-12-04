@@ -154,16 +154,28 @@ def connect_qmp(vm, socket_path, log_path):
     raise RuntimeError(f"QMP indisponível: {reason}. Consulte {log_path}.\n{details}")
 
 
+def select_live_entry(vm, monitor, serial_log):
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline and vm.poll() is None:
+        if serial_log.is_file() and b"distro Live (x86_64, UEFI)" in serial_log.read_bytes():
+            monitor.key("ret")
+            print("Menu UEFI detectado. Selecionada a entrada live padrão.", flush=True)
+            return
+        time.sleep(0.5)
+    raise RuntimeError("A entrada live não apareceu no menu UEFI. Confira serial.log e qemu.log.")
+
+
 def wait_for_live(vm, monitor, output):
     deadline = time.monotonic() + 330
     while time.monotonic() < deadline and vm.poll() is None:
-        monitor.key("ctrl-alt-f2")
         time.sleep(5)
         contents = capture(monitor, output / "live-console.ppm")
         (output / "live-console.txt").write_text(contents, encoding="utf-8")
         text = "".join(contents.lower().split())
         if "live@distro-live" in text or "distro-livelogin:live" in text:
             return
+        if "rebootintofirmwareinterface" not in text:
+            monitor.key("ctrl-alt-f2")
     raise RuntimeError("O console do usuário live não apareceu.")
 
 
@@ -201,6 +213,7 @@ def check_live(iso, output):
         try:
             with connect_qmp(vm, socket_path, output / "qemu.log") as connection:
                 monitor = Monitor(connection)
+                select_live_entry(vm, monitor, output / "serial.log")
                 wait_for_live(vm, monitor, output)
                 receive_live_report(vm, monitor, server, output)
                 monitor.command("quit")

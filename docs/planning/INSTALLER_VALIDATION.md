@@ -469,8 +469,39 @@ um commit divergente e um fingerprint diferente do esperado. A
 seleção dos nomes incluiu somente a tentativa que produziu a ISO.
 O log `work/los-011-review/iso-transfer.log` tem SHA-256
 `feec4d798c021b6ea9bf9978f3f2c25fd640c751f80bf1cb24210d6d119f053e`.
-O ensaio comprova a remontagem e a verificação local. O upload e o
-download dos ZIPs pelo Actions ainda precisam ser exercitados com a alfa.
+O ensaio comprovou a remontagem e a verificação local antes do
+reteste da alfa no Actions.
+
+### Reteste da alfa após o transporte em partes
+
+A execução `47438582107` publicou quatro partes e os metadados da
+ISO com SHA-256
+`b1de863838230c3e31f4953730809713bcd9dfb2d082d91cac0b2242ef0224e1`.
+Os ZIPs foram baixados e conferidos pelo SHA-256 publicado pelo
+Actions. A verificação local do bundle remontado passou nas duas
+assinaturas, nos checksums, na tag e no commit `5ed5844a`.
+[Execução do Actions](https://github.com/Personed/Link-OS/actions/runs/47438582107)
+
+O QEMU chegou ao menu UEFI, mas a contagem parou em `Boot in 2s`
+enquanto o controlador já enviava `Ctrl+Alt+F2`. O teste encerrou
+sem chegar à sondagem, e o QCOW2 descartável manteve seu SHA-256.
+O ZIP de diagnóstico tem SHA-256
+`70825d81739970724214ff4645570be206baf8e76e84fab2845e1920bb56e50b`.
+O controlador agora aguarda a entrada live no log serial e a
+seleciona com `Enter`. A troca para o tty2 começa após a saída do menu.
+
+Dois retestes locais usaram a ISO remontada em leitura, QEMU 8.2.2,
+OVMF `2024.02-2ubuntu0.10`, Q35 com TCG, 4 GiB e dois vCPUs.
+Nos dois, o convidado buscou a sondagem com HTTP 200 e devolveu HTTP 204.
+O relatório confirmou `live`, UEFI, a montagem `iso9660`, o kernel
+`7.3.6-zen1-2-zen` e `distro-installer 0.1.0-3`. O QEMU retornou
+código 0 nas duas execuções. Os QCOW2 vazios de 32 GiB mantiveram
+o SHA-256 e passaram em `qemu-img check`.
+
+| Log em `work/los-011-review/boot-menu-retest/` | SHA-256 |
+| --- | --- |
+| `live.log` | `6ce01c4cf17bb1ef202e9b2af47bbd74f82ea83ec9293512350b0b725550c75f` |
+| `repeat.log` | `52abc2e25585882708a50f9c0ad50c7050807dfd692d74618bdf52e7f755c84c` |
 
 ## Critérios pendentes
 
