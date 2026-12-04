@@ -61,7 +61,8 @@ if [[ $mode == development ]]; then
 else
     cp -- "$DISTRO_SIGNING_PUBLIC_KEY" "$public"
 fi
-fingerprint=$(fingerprint_of "$public" "$stage/gnupg") || die 'a chave pública precisa conter uma única chave'
+fingerprint=$(fingerprint_of "$public" "$stage/gnupg") ||
+    die 'o arquivo de assinatura precisa conter somente uma chave pública'
 check_fingerprint "$fingerprint"
 if [[ $mode == production && $fingerprint != "$DISTRO_SIGNING_FINGERPRINT" ]]; then
     die 'a chave pública de produção não corresponde à impressão digital configurada'

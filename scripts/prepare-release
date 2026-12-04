@@ -170,11 +170,13 @@ def prepare(args):
 
 
 def import_key(home, public_key, fingerprint):
-    run("gpg", "--batch", "--homedir", str(home), "--import", str(public_key))
-    output = run("gpg", "--batch", "--homedir", str(home), "--with-colons", "--fingerprint")
+    output = run("gpg", "--batch", "--homedir", str(home), "--with-colons", "--show-keys", str(public_key))
     records = [record.split(":") for record in output.splitlines()]
+    require(all(record[0] not in {"sec", "ssb"} for record in records),
+            "o arquivo da chave pública contém material privado")
     primaries = [records[i + 1][9] for i, record in enumerate(records) if record[0] == "pub"]
     require(primaries == [fingerprint], "a chave pública não corresponde à fingerprint da release")
+    run("gpg", "--batch", "--homedir", str(home), "--import", str(public_key))
 
 
 def verify(directory, key_file, fingerprint, internal):
