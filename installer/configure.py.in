@@ -74,14 +74,19 @@ def input_default(label, default):
 
 
 def choose_disk():
-    disks = get_disks()
+    disks = {}
+    for name, disk in get_disks().items():
+        try:
+            validate_disk(disk)
+        except ValueError:
+            continue
+        disks[name] = disk
+        print(f"{name}  {disk['size'] / 1024**3:.1f} GiB  {disk['model'] or ''}".rstrip())
     if not disks:
-        raise ValueError("Nenhum disco inteiro detectado.")
-    for name, disk in disks.items():
-        print(f"{name}  {disk['size'] / 1024**3:.1f} GiB  {disk['model'] or ''}  {disk['serial'] or ''}")
+        raise ValueError("Nenhum disco virtual vazio e gravável com pelo menos 24 GiB. Confira o disco da VM.")
     path = input("Caminho completo do disco virtual vazio: ").strip()
     if path not in disks:
-        raise ValueError(f"Selecione um disco inteiro listado: {path}")
+        raise ValueError("Selecione um dos discos listados pelo instalador.")
     disk = disks[path]
     validate_disk(disk)
     return disk
@@ -146,6 +151,20 @@ def partition_layout(disk):
     }
 
 
+def confirm_install(disk, layout):
+    print(f"Disco selecionado {disk['name']} ({disk['size'] / 1024**3:.1f} GiB), tabela GPT:")
+    for partition in layout["device_modifications"][0]["partitions"]:
+        mounts = [partition["mountpoint"]] if partition["mountpoint"] else [
+            f"{subvolume['name']} em {subvolume['mountpoint']}" for subvolume in partition["btrfs"]
+        ]
+        size = partition["size"]
+        details = ", ".join(mounts + partition["mount_options"])
+        print(f"  {partition['fs_type'].upper()} {size['value']} {size['unit']}: {details}")
+    confirmation = f"APAGAR {disk['name']}"
+    if input(f"A operação formata o disco virtual selecionado. Digite {confirmation}: ") != confirmation:
+        raise ValueError("Instalação cancelada.")
+
+
 def credentials(username):
     from archinstall.lib.crypt import crypt_yescrypt
 
@@ -167,11 +186,27 @@ def wait_for_live_time_sync():
     raise ValueError("O relógio da VM não sincronizou. Verifique a rede e `timedatectl status`.")
 
 
-def check_translated_layout(config, actual):
-    wanted = config["disk_config"]
-    got = actual.get("disk_config", {})
-    if wanted != got:
-        raise ValueError("O Archinstall normalizou a configuração de disco de forma inesperada.")
+def validate_profile(config):
+    from archinstall.lib.args import ArchConfig, Arguments
+    from archinstall.lib.bootloader.utils import validate_bootloader_layout
+
+    parsed = ArchConfig.from_config(config, Arguments(offline=True))
+    if parsed.disk_config is None or parsed.bootloader_config is None:
+        raise ValueError("O Archinstall não carregou o layout de disco ou o bootloader.")
+    failure = validate_bootloader_layout(parsed.bootloader_config, parsed.disk_config)
+    if failure is not None:
+        raise ValueError(f"Archinstall recusou o bootloader: {failure.description}")
+
+    normalized = parsed.safe_config()
+    for key, wanted in config.items():
+        if key == "version":  # The executable version was checked before reading the profile.
+            continue
+        actual = normalized.get(key)
+        if key in ("locale_config", "swap") and isinstance(actual, dict):
+            # These sections add defaults for settings the profile leaves unspecified.
+            actual = {setting: actual.get(setting) for setting in wanted}
+        if actual != wanted:
+            raise ValueError(f"O Archinstall normalizou {key} de forma inesperada.")
 
 
 def boot_options(text):
@@ -275,14 +310,17 @@ def install_distribution(target, official_conf):
     run("systemctl", f"--root={target}", "set-default", "graphical.target")
 
 
-def setup(config, disk, username, dry_run, work):
+def setup(config, disk, username, work):
     official_conf = SUPPORT / "pacman-official.conf"
     config_path = work / "user_configuration.json"
     creds_path = work / "user_credentials.json"
     write_json(config_path, config)
     # Redirect Archinstall's saved configuration into this invocation's private workspace.
     logs = work / "logs"
-    logs.mkdir()
+    logs.mkdir(mode=0o700)
+    staged_log = logs / "install.log"
+    # Archinstall appends to this file and preserves its permissions when copying it to the target.
+    staged_log.touch(mode=0o600)
     logdir = Path("/var/log/archinstall")
     logdir.mkdir(exist_ok=True)
     run("mount", "--bind", logs, logdir)
@@ -292,13 +330,6 @@ def setup(config, disk, username, dry_run, work):
     succeeded = False
     try:
         arguments = ["archinstall", "--config", config_path, "--silent", "--skip-version-check", "--skip-wifi-check"]
-        run(*arguments, "--dry-run", "--offline")
-        check_translated_layout(config, read_json(logs / config_path.name))
-        if dry_run:
-            print("O Archinstall aceitou a configuração de disco. Nenhum disco foi modificado.")
-            succeeded = True
-            return
-
         if get_disks().get(disk["name"]) != disk:
             raise ValueError("A identificação do disco selecionado foi alterada.")
         validate_disk(disk)
@@ -329,11 +360,6 @@ def setup(config, disk, username, dry_run, work):
         succeeded = True
     finally:
         creds_path.unlink(missing_ok=True)
-        if (logs / "install.log").is_file():
-            # Restore the actual live log directory before preserving diagnostics on error.
-            log_text = (logs / "install.log").read_text(errors="replace")
-        else:
-            log_text = None
         try:
             if target_created:
                 if subprocess.run(["mountpoint", "--quiet", target], check=False).returncode == 0:
@@ -345,10 +371,13 @@ def setup(config, disk, username, dry_run, work):
                     run("umount", PACMAN_CONF)
             finally:
                 run("umount", logdir)
-                if not succeeded and log_text is not None:
-                    log_path = logdir / "install.log"
-                    log_path.write_text(log_text)
-                    print(f"Log do Archinstall em {log_path}", file=sys.stderr)
+                if not succeeded and staged_log.stat().st_size:
+                    with tempfile.NamedTemporaryFile(
+                        dir=logdir, prefix="install-", suffix=".log", delete=False,
+                    ) as saved:
+                        with staged_log.open("rb") as source:
+                            shutil.copyfileobj(source, saved)
+                    print(f"Log do Archinstall em {saved.name}", file=sys.stderr)
     print("Instalação concluída. Ejete a ISO e reinicie a VM pelo disco instalado.")
 
 
@@ -379,12 +408,14 @@ def main():
         username = choose_settings(config)
         config["disk_config"] = partition_layout(disk)
         if not args.dry_run:
-            confirmation = f"APAGAR {disk['name']}"
-            if input(f"A operação formata o disco virtual selecionado. Digite {confirmation}: ") != confirmation:
-                raise ValueError("Instalação cancelada.")
+            confirm_install(disk, config["disk_config"])
+        validate_profile(config)
+        if args.dry_run:
+            print("O Archinstall aceitou o perfil e o bootloader. Nenhuma instalação foi iniciada.")
+            return
         work = Path(tempfile.mkdtemp(prefix=f"{DISTRO}-installer.", dir="/run"))
         try:
-            setup(config, disk, username, args.dry_run, work)
+            setup(config, disk, username, work)
         finally:
             # The host log directory may stay bound if unmount fails. Preserve its data in that case.
             if subprocess.run(["mountpoint", "--quiet", "/var/log/archinstall"], check=False).returncode != 0:
