@@ -56,6 +56,7 @@ PY
 if [[ -d installer/tests ]]; then
     PYTHONPYCACHEPREFIX="$temporary/pycache" python3 -m unittest discover -s installer/tests
 fi
+PYTHONPYCACHEPREFIX="$temporary/pycache" python3 -m unittest discover -s tests/repository
 manifest=crates/distroctl/Cargo.toml
 cargo fmt --manifest-path "$manifest" -- --check
 cargo clippy --manifest-path "$manifest" --locked --offline --all-targets -- -D warnings

@@ -52,6 +52,10 @@ Cadastre as variáveis de repositório abaixo.
 | `DISTRO_AWS_REGION` | Região do bucket. |
 | `DISTRO_AWS_ROLE_ARN` | Role assumida via OIDC para publicar nesse prefixo. |
 
+Gere o valor público com `gpg --armor --export "$DISTRO_SIGNING_FINGERPRINT"`.
+O empacotamento do keyring e a preparação da release recusam arquivos
+públicos que contenham material privado.
+
 No ambiente `release-signing`, cadastre `DISTRO_SIGNING_KEY_B64` com a
 exportação privada codificada em base64. Use uma subchave de assinatura
 dedicada ao CI, sem prompt de senha, com a chave primária mantida offline.
@@ -101,11 +105,14 @@ até a próxima sincronização. Pacotes de versões anteriores permanecem
 no bucket para clientes que ainda tenham o banco anterior. O marcador
 `release.json` registra a versão e impede que a automação faça downgrade.
 Se a ativação falhar, o script tenta restaurar os aliases e o marcador
-anteriores. Para retomar um deploy, reexecute o job com o mesmo
-`release-bundle` ainda armazenado no Actions. Conflitos com um objeto
-imutável exigem verificar a origem e restaurar o artefato correspondente,
-ou construir uma nova versão. A publicação depende das checagens
-automatizadas, e o aceite da experiência em VM e hardware segue
+anteriores que estavam presentes no início do deploy. Na primeira
+publicação, aliases criados antes da falha podem continuar acessíveis.
+Para retomar o deploy, reexecute o job com o mesmo `release-bundle`
+ainda armazenado no Actions e confira a leitura dos pares pelo endpoint.
+Pacman exige `SigLevel = Required TrustedOnly` na mídia e no destino.
+Conflitos com um objeto imutável exigem verificar a origem e restaurar
+o artefato correspondente, ou construir uma nova versão. A publicação
+depende das checagens automatizadas. O aceite da experiência em VM e hardware segue
 [VALIDATION.md](VALIDATION.md) e [INSTALL.md](INSTALL.md).
 
 O GitHub suporta até 1.000 assets por release e exige que cada arquivo tenha

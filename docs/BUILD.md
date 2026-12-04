@@ -86,6 +86,10 @@ Para conferir a composição Hyprland, Caelestia, Quickshell e Qt após
 mudar o snapshot ou uma receita externa, siga o
 [ensaio de compatibilidade da LOS-007](planning/DESKTOP_STACK_VALIDATION.md).
 
+Os testes do repositório assinado, do bootstrap do keyring e da
+rejeição de artefatos alterados estão no
+[relatório da LOS-008](planning/REPOSITORY_TRUST_VALIDATION.md).
+
 ## ISO UEFI
 
 ```bash

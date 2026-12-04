@@ -18,9 +18,10 @@ class PublicKeyTests(unittest.TestCase):
         cls.directory = pathlib.Path(fixture.name)
         cls.signer = cls.directory / "signer"
         cls.signer.mkdir(mode=0o700)
-        cls.addClassCleanup(subprocess.run, [
-            "gpgconf", "--homedir", str(cls.signer), "--kill", "gpg-agent",
-        ], check=False, capture_output=True)
+        if gpgconf := shutil.which("gpgconf"):
+            cls.addClassCleanup(subprocess.run, [
+                gpgconf, "--homedir", str(cls.signer), "--kill", "gpg-agent",
+            ], check=False, capture_output=True)
 
         cls.gpg("--quick-generate-key", "Repository Test Key <test@invalid>", "ed25519", "cert", "1d")
         records = cls.gpg("--with-colons", "--list-keys").decode().splitlines()
