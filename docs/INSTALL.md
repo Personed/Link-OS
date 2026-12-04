@@ -42,7 +42,7 @@ A primeira transação usa os mirrors do Arch. A segunda importa a chave públic
 
 O `quickshell-link-os` exige a versão do Qt com a qual foi construído. Para o ensaio de instalação, confira a versão de Qt Base, Declarative e Wayland nos mirrors antes de executar `distro-install`. Um mirror com Qt mais novo pode fazer a transação do desktop falhar depois do particionamento. [Relatório da LOS-007](planning/DESKTOP_STACK_VALIDATION.md)
 
-A validação parcial exerceu o perfil no Archinstall oficial e a seleção com discos virtuais. O ensaio integral da instalação está pendente. [LOS-011](planning/INSTALLER_VALIDATION.md)
+A validação exerceu o perfil no Archinstall oficial, a seleção e a instalação em discos virtuais com uma mídia de desenvolvimento. O aceite da candidata registrada permanece pendente. [LOS-011](planning/INSTALLER_VALIDATION.md)
 
 ## Verificar após reiniciar
 

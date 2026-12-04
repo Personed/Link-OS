@@ -25,9 +25,9 @@ Os artefatos de teste estão em `work/local-validation/`. `initial/x86_64/` e `u
 
 A candidata da LOS-009 iniciou por UEFI em QEMU com OVMF e TCG. O ensaio live verificou terminal Wayland, rede virtual, abertura do instalador e saída da sessão. O relatório registra os resultados por memória, o diagnóstico de horário e o alcance dos testes de rede. [LOS-010](planning/LIVE_BOOT_VALIDATION.md)
 
-A seleção de discos e o cancelamento foram verificados em uma VM Arch descartável com dispositivos VirtIO. O parser e a validação do bootloader passaram em contêiner com Archinstall 4.5-1. [LOS-011](planning/INSTALLER_VALIDATION.md)
+A LOS-011 exerceu a seleção, o cancelamento e a instalação em disco descartável com uma ISO de desenvolvimento identificada pelo próprio SHA-256. O relatório registra também a falha de desmontagem encontrada, a correção e um ensaio com falha controlada do pacstrap. [LOS-011](planning/INSTALLER_VALIDATION.md)
 
-A instalação em disco vazio, o primeiro boot persistente e a atualização continuam pendentes. Use a candidata e siga o procedimento de instalação em VM com acesso aos mirrors do Arch. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado. [Guia de instalação](INSTALL.md)
+A instalação na candidata registrada, o primeiro boot persistente e a atualização continuam pendentes. Use a candidata e siga o procedimento de instalação em VM com acesso aos mirrors do Arch. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado. [Guia de instalação](INSTALL.md)
 
 ## Nível 3 · Hardware
 

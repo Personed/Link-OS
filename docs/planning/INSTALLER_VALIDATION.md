@@ -1,8 +1,8 @@
 # Validação parcial do instalador em disco virtual
 
 Em 4 de dezembro de 2026, a [LOS-011](https://github.com/Personed/Link-OS/issues/11)
-partiu da `main` em `e19705b2698e0be167108395f77798ea095a2d59`. O ensaio
-integral está pendente. A ISO `distro-0.1.0-x86_64.iso` identificada na
+partiu da `main` em `e19705b2698e0be167108395f77798ea095a2d59`. O aceite
+na candidata registrada está pendente. A ISO `distro-0.1.0-x86_64.iso` identificada na
 [LOS-009](ISO_BUILD_VALIDATION.md) e iniciada na [LOS-010](LIVE_BOOT_VALIDATION.md)
 tem 1.957.957.632 bytes e SHA-256
 `35c3eed85daaa4326d2c4acc295fd2e039bb2b39b6d16e05804cfcc945e41e47`.
@@ -141,6 +141,35 @@ Após o desligamento da VM, o QCOW2 instalado da primeira execução
 teve SHA-256 `a0052a42ff555159558cc6f76428c7fa658d496a6b52d37ac00ce9afe58194a0`.
 O `qemu-img check` confirmou zero erros na imagem.
 
+## Repetição com o wrapper corrigido
+
+Uma VM OVMF nova recebeu a mesma ISO em leitura e um QCOW2 vazio de
+32 GiB. O teste conferiu o wrapper empacotado e montou em leitura o
+arquivo renderizado do commit `5a1a733` sobre aquele caminho em RAM.
+O perfil, a ISO, o repositório assinado e as verificações de assinatura
+foram usados na instalação. A preparação do console serial repetiu os
+ajustes de rede, horário e `systemd-firstboot` do live.
+
+O `--dry-run` e o cancelamento com destino incorreto repetiram a
+verificação de zero gravações. A confirmação exata iniciou a instalação
+do zero. Desta vez `distro-install` retornou código 0 e liberou a
+montagem do destino, as montagens temporárias do live e o workspace de
+credenciais. A inspeção independente repetiu as verificações de disco,
+conta, locale, rede e boot em leitura. O log privado do destino tinha
+23.567 bytes e modo `0600`. O teste confirmou a ausência da senha
+sintética e do hash armazenado. O SHA-256 desse log é
+`e615fa83690ee9d7477479cc470444f6c7703ebf5ea0cc943febc64a429d8c12`.
+A VM desligou normalmente.
+
+O console sanitizado está em
+`work/los-011/rebuild/install-vm/run.3nfnZT9b/console.log`, SHA-256
+`447831b8f822dc4f45b691b6b63142448887772c9fe3bdc38b1d606594792c6e`.
+O QCOW2 do reteste foi criado em armazenamento temporário. Após o
+desligamento, seu SHA-256 foi
+`a9f6ed5d6ac3dd1227f0c99483f25e1b50cd4b551bbc9806a24302d764d290ba`,
+com zero erros em `qemu-img check`. Os checksums e os metadados estão
+no mesmo diretório do console.
+
 ## Falha controlada do pacstrap
 
 Em outro disco descartável, o wrapper corrigido foi montado sobre seu
@@ -157,6 +186,14 @@ O SHA-256 do log é
 `69d42e305fd9a4e4f4241a946e0eb7988b537914e5731c3d62f2cd8d73e888b7`.
 O console sanitizado ficou em
 `work/los-011/rebuild/install-vm/run.rqiAmLeL/console.log`.
+
+Em uma segunda VM descartável, o teste repetiu o HTTP 503 e conferiu,
+além dos controles anteriores, que o log privado omitia a senha sintética
+usada naquela tentativa. O log tinha 19.973 bytes, SHA-256
+`90d3a56d8d5b168ab56873b63e59aa23e45547f70709123bb7fc50aeea84d3d3`.
+O console sanitizado ficou em `work/los-011/rebuild/install-vm/run.t2DYHQWN/console.log`,
+SHA-256 `6c6b108fb9c40c17c5c4d98229a61985a83f3ce9b77611e40638242b4b6645eb`.
+O disco de falha foi preservado após o desligamento normal.
 
 ## Critérios pendentes
 
