@@ -25,7 +25,7 @@ jobs:
       - name: Construir e assinar o repositório de desenvolvimento
         run: |
           set -euxo pipefail
-          docker run --rm --volume "$PWD:/source" --workdir /source \
+          docker run --rm --interactive --volume "$PWD:/source" --workdir /source \
             --env "BUILD_UID=$(id -u)" --env SOURCE_DATE_EPOCH "$ARCH_IMAGE" bash -se <<'BASH'
           set -euxo pipefail
           pacman-key --init
@@ -72,7 +72,7 @@ jobs:
           set -euxo pipefail
           df -h .
           tar -C work -xf work/input/signed-repo.tar
-          docker run --rm --privileged --volume "$PWD:/source" --workdir /source \
+          docker run --rm --interactive --privileged --volume "$PWD:/source" --workdir /source \
             --env "BUILD_UID=$(id -u)" --env "BUILD_GID=$(id -g)" --env SOURCE_DATE_EPOCH \
             "$ARCH_IMAGE" bash -se <<'BASH'
           set -euxo pipefail
