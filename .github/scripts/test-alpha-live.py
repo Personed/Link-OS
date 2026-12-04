@@ -2,13 +2,63 @@
 """Boot a development ISO by UEFI and inspect the live console in QEMU."""
 
 import hashlib
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import time
+
+
+PROBE_SCRIPT = """set -eu
+uefi=no
+live=no
+if test -d /sys/firmware/efi; then uefi=yes; fi
+if test -f /etc/distro/live; then live=yes; fi
+filesystem=$(findmnt -nro FSTYPE --mountpoint /run/archiso/bootmnt) || filesystem=absent
+installer=$(pacman --config /dev/null -Q distro-installer) || installer=absent
+printf 'user=%s\\nkernel=%s\\nfilesystem=%s\\nuefi=%s\\nlive=%s\\ninstaller=%s\\n' \\
+    "$(id -un)" "$(uname -r)" "$filesystem" "$uefi" "$live" "$installer" |
+    curl -fsS --max-time 10 --data-binary @- {url}
+"""
+
+
+def probe_url(server):
+    return f"http://10.0.2.2:{server.server_port}/probe"
+
+
+class ProbeHandler(BaseHTTPRequestHandler):
+    timeout = 3
+
+    def do_GET(self):
+        if self.path != "/probe":
+            self.send_error(404)
+            return
+        payload = PROBE_SCRIPT.format(url=probe_url(self.server)).encode("ascii")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=us-ascii")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_POST(self):
+        if self.path != "/probe":
+            self.send_error(404)
+            return
+        length = self.headers.get("Content-Length", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,2}", length) or int(length) > 512:
+            self.send_error(400)
+            return
+        payload = self.rfile.read(int(length))
+        if len(payload) != int(length):
+            self.send_error(400)
+            return
+        self.server.report = payload
+        self.send_response(204)
+        self.end_headers()
 
 
 def digest(path):
@@ -40,10 +90,13 @@ class Monitor:
                 return event["return"]
 
     def key(self, name):
-        self.command("human-monitor-command", **{"command-line": f"sendkey {name} 40"})
+        result = self.command("human-monitor-command", **{"command-line": f"sendkey {name} 40"})
+        if result:
+            raise RuntimeError(f"QEMU recusou a tecla {name}: {result}")
 
     def type_command(self, line):
-        translation = {" ": "spc", "-": "minus", "/": "slash", ".": "dot"}
+        translation = {" ": "spc", "-": "minus", "/": "slash", ".": "dot", ":": "shift-semicolon",
+                       "|": "shift-backslash"}
         for char in line:
             self.key(translation.get(char, char))
             time.sleep(0.08)
@@ -101,49 +154,66 @@ def connect_qmp(vm, socket_path, log_path):
     raise RuntimeError(f"QMP indisponível: {reason}. Consulte {log_path}.\n{details}")
 
 
+def wait_for_live(vm, monitor, output):
+    deadline = time.monotonic() + 330
+    while time.monotonic() < deadline and vm.poll() is None:
+        monitor.key("ctrl-alt-f2")
+        time.sleep(5)
+        contents = capture(monitor, output / "live-console.ppm")
+        (output / "live-console.txt").write_text(contents, encoding="utf-8")
+        text = "".join(contents.lower().split())
+        if "live@distro-live" in text or "distro-livelogin:live" in text:
+            return
+    raise RuntimeError("O console do usuário live não apareceu.")
+
+
+def receive_live_report(vm, monitor, server, output):
+    for _ in range(3):
+        monitor.key("ctrl-alt-f2")
+        monitor.key("ctrl-c")
+        monitor.type_command(f"curl -fs --max-time 10 {probe_url(server)} | sh")
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline and vm.poll() is None:
+            server.handle_request()
+            if server.report is not None:
+                text = server.report.decode("ascii", errors="replace")
+                (output / "live-probe.txt").write_text(text, encoding="utf-8")
+                print(text, end="", flush=True)
+                if not re.fullmatch(
+                    r"user=live\nkernel=[0-9][A-Za-z0-9._-]*-zen\nfilesystem=iso9660\n"
+                    r"uefi=yes\nlive=yes\ninstaller=distro-installer [^\s]+\n", text,
+                ):
+                    raise RuntimeError("O relatório do convidado não confirmou o live UEFI, a ISO9660 e o kernel Zen.")
+                return
+    raise RuntimeError("O usuário live não devolveu a sondagem no canal virtual. Confira as capturas e o log do QEMU.")
+
+
 def check_live(iso, output):
     output.mkdir(parents=True)
     disk = output / "blank.qcow2"
     subprocess.run(["qemu-img", "create", "-f", "qcow2", str(disk), "32G"], check=True)
     before = digest(disk)
     socket_path = output / "qmp.sock"
-    vm = start_vm(iso, output, disk, socket_path)
-    try:
-        with connect_qmp(vm, socket_path, output / "qemu.log") as connection:
-            monitor = Monitor(connection)
-            deadline = time.monotonic() + 330
-            screenshot = output / "live-console.ppm"
-            live = False
-            while time.monotonic() < deadline and vm.poll() is None:
-                contents = capture(monitor, screenshot)
-                (output / "live-console.txt").write_text(contents, encoding="utf-8")
-                collapsed = "".join(contents.lower().split())
-                if "distro-live" in collapsed or ("distrolive" in collapsed and "senha" in collapsed):
-                    live = True
-                    break
-                monitor.key("ctrl-alt-f2")
-                time.sleep(8)
-            if not live:
-                raise RuntimeError("O login live não apareceu no console virtual.")
-            monitor.type_command("findmnt /run/archiso/bootmnt")
-            monitor.type_command("uname -r")
-            time.sleep(3)
-            contents = capture(monitor, screenshot)
-            (output / "live-console.txt").write_text(contents, encoding="utf-8")
-            print(contents, flush=True)
-            folded = contents.lower().replace(" ", "")
-            if "iso9660" not in folded or "-zen" not in folded:
-                raise RuntimeError("A captura não confirmou a montagem ISO9660 e o kernel Zen.")
-            monitor.command("quit")
-        vm.wait(timeout=10)
-    finally:
-        if vm.poll() is None:
-            vm.terminate()
-            vm.wait(timeout=10)
-        socket_path.unlink(missing_ok=True)
-    if digest(disk) != before:
-        raise RuntimeError("O disco virtual anexado em leitura mudou.")
-    print(f"Disco descartável preservado com SHA-256 {before}.")
+    with HTTPServer(("127.0.0.1", 0), ProbeHandler) as server:
+        server.timeout = 1
+        server.report = None
+        vm = start_vm(iso, output, disk, socket_path)
+        try:
+            with connect_qmp(vm, socket_path, output / "qemu.log") as connection:
+                monitor = Monitor(connection)
+                wait_for_live(vm, monitor, output)
+                receive_live_report(vm, monitor, server, output)
+                monitor.command("quit")
+            if vm.wait(timeout=10) != 0:
+                raise RuntimeError("O QEMU encerrou com falha depois da sondagem live.")
+        finally:
+            if vm.poll() is None:
+                vm.terminate()
+                vm.wait(timeout=10)
+            socket_path.unlink(missing_ok=True)
+            if digest(disk) != before:
+                raise RuntimeError("O disco virtual anexado em leitura mudou.")
+            print(f"Disco descartável preservado com SHA-256 {before}.", flush=True)
 
 
 if __name__ == "__main__":

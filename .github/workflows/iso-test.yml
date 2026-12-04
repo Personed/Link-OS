@@ -58,6 +58,10 @@ jobs:
     needs: packages
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      artifact_fingerprint: ${{ steps.sign.outputs.artifact_fingerprint }}
+      repository_fingerprint: ${{ steps.sign.outputs.repository_fingerprint }}
+      transfer_attempt: ${{ steps.transfer.outputs.attempt }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -94,6 +98,7 @@ jobs:
           sudo rm -rf -- work/iso
           df -h .
       - name: Assinar e verificar os arquivos públicos
+        id: sign
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -121,11 +126,73 @@ jobs:
           for asset in work/release/*; do
             test "$(stat -c %s -- "$asset")" -lt 2147483648
           done
+          printf 'Fingerprint OpenPGP dos artefatos: %s\nFingerprint OpenPGP do pacman: %s\n' "$artifact_fp" "$repo_fp"
+          printf 'artifact_fingerprint=%s\nrepository_fingerprint=%s\n' "$artifact_fp" "$repo_fp" >> "$GITHUB_OUTPUT"
           cat work/release/SHA256SUMS
+      - name: Dividir a ISO assinada para download
+        id: transfer
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          source project.conf
+          iso="$DISTRO_ID-$DISTRO_VERSION-$DISTRO_ARCH.iso"
+          mkdir -p work/iso-transfer
+          split --bytes=480M --numeric-suffixes --suffix-length=2 -- \
+            "work/release/$iso" "work/iso-transfer/$iso.part-"
+          cd work/iso-transfer
+          shopt -s nullglob
+          parts=("$iso".part-[0-9][0-9])
+          if (( ${#parts[@]} < 1 || ${#parts[@]} > 5 )); then
+            echo 'Quantidade inesperada de partes da ISO.' >&2
+            exit 1
+          fi
+          sha256sum -- "${parts[@]}" > ../release/ISO_PARTS.sha256
+          printf 'count=%s\nattempt=%s\n' "${#parts[@]}" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: iso-los-011-alpha1
-          path: work/release/
+          name: iso-los-011-alpha1-${{ github.run_attempt }}-metadata
+          path: |
+            work/release/
+            !work/release/*.iso
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: iso-los-011-alpha1-${{ github.run_attempt }}-part-00
+          path: work/iso-transfer/*.part-00
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: fromJSON(steps.transfer.outputs.count) > 1
+        with:
+          name: iso-los-011-alpha1-${{ github.run_attempt }}-part-01
+          path: work/iso-transfer/*.part-01
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: fromJSON(steps.transfer.outputs.count) > 2
+        with:
+          name: iso-los-011-alpha1-${{ github.run_attempt }}-part-02
+          path: work/iso-transfer/*.part-02
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: fromJSON(steps.transfer.outputs.count) > 3
+        with:
+          name: iso-los-011-alpha1-${{ github.run_attempt }}-part-03
+          path: work/iso-transfer/*.part-03
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: fromJSON(steps.transfer.outputs.count) > 4
+        with:
+          name: iso-los-011-alpha1-${{ github.run_attempt }}-part-04
+          path: work/iso-transfer/*.part-04
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
@@ -140,14 +207,36 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: iso-los-011-alpha1
+          pattern: iso-los-011-alpha1-${{ needs.iso.outputs.transfer_attempt }}-*
+          merge-multiple: true
           path: work/release
+      - name: Remontar e conferir a ISO assinada
+        env:
+          ARTIFACT_FINGERPRINT: ${{ needs.iso.outputs.artifact_fingerprint }}
+          REPOSITORY_FINGERPRINT: ${{ needs.iso.outputs.repository_fingerprint }}
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          source project.conf
+          iso="$DISTRO_ID-$DISTRO_VERSION-$DISTRO_ARCH.iso"
+          shopt -s nullglob
+          (
+            cd work/release
+            parts=("$iso".part-[0-9][0-9])
+            if (( ${#parts[@]} == 0 )) || ! sha256sum -- "${parts[@]}" | cmp - ISO_PARTS.sha256; then
+              echo 'Partes ausentes, adicionais ou alteradas. Confira ISO_PARTS.sha256.' >&2
+              exit 1
+            fi
+            cat -- "${parts[@]}" > "$iso"
+          )
+          scripts/prepare-release --fingerprint "$ARTIFACT_FINGERPRINT" --key-file "$DISTRO_ID-release-signing.asc" \
+            verify work/release --internal --expected-tag "$TEST_TAG" --expected-commit "$SOURCE_COMMIT" \
+            --repository-key-file "$DISTRO_ID-signing.asc" --repository-fingerprint "$REPOSITORY_FINGERPRINT"
       - name: Iniciar o live UEFI em QEMU e conferir o console
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils ovmf tesseract-ocr
-          (cd work/release && sha256sum --check SHA256SUMS)
           python3 .github/scripts/test-alpha-live.py work/release/*.iso work/live-boot
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

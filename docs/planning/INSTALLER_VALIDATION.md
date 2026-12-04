@@ -394,6 +394,84 @@ do firmware e do monitor com uma mídia sintética. O boot da alfa
 e a instalação em disco ainda precisam ser testados com a ISO
 resultante do workflow.
 
+### Confirmação do console da alfa
+
+A execução posterior à integração do PR #52 verificou a ISO com
+`distro-installer 0.1.0-3` e SHA-256
+`1ba71487b2161bbec3d071352129a086fb36499edd9fa06b9e58c41f097f2212`.
+O OVMF selecionou a entrada UEFI padrão e o console chegou ao login
+automático de `live` no tty2 com o kernel `7.3.6-zen1-2-zen`. A captura
+registrou inicialização do chaveiro pacman em andamento. As mensagens
+do systemd se sobrepuseram às consultas e o OCR apresentou apenas
+o cabeçalho de `findmnt`, sem confirmar o filesystem. O check falhou
+na leitura do console. O ZIP de diagnóstico tem SHA-256
+`7d1a61efb6cdb8030b9a7a7b882d94b59b59bf3f22f60d9bd36aa4fd0ac02077`.
+[Execução do Actions](https://github.com/Personed/Link-OS/actions/runs/47433095169)
+
+O controlador usa OCR para localizar o console tty2. Pelo QMP, pede
+ao shell live que execute uma sondagem e envie o resultado para um
+servidor HTTP temporário no loopback do host, acessível pela rede de
+usuário do QEMU em `10.0.2.2`. O relatório contém o usuário, o kernel,
+o filesystem de `/run/archiso/bootmnt`, a presença de UEFI e do
+marcador do live, e a versão instalada do pacote `distro-installer`.
+O check grava esse resultado em `live-probe.txt` e compara o hash do
+QCOW2 descartável ao encerrar a VM, inclusive após falha da sondagem.
+O roteiro mantém a entrada UEFI padrão e a ISO anexada em leitura.
+A sincronização de horário, o bootstrap do chaveiro e a instalação
+em disco exigem seus próprios ensaios.
+
+Em QEMU 10.0.13 TCG, um convidado Arch de controle executou a mesma
+sondagem pelo tty2. O `curl` leu o script via HTTP 200 e entregou o
+relatório via HTTP 204. O relatório confirmou a montagem da mídia
+sintética em ISO9660. O check recusou o controle, que usava `root`,
+kernel `7.3.6-arch1-2` e boot direto, sem UEFI. O arquivo base do disco
+manteve tamanho e data de modificação com `-snapshot`. Em teste
+local do protocolo, a sonda aceitou o relatório esperado e recusou
+usuário, kernel, filesystem, UEFI ou marcador do live divergentes.
+Os logs estão em `work/los-011-review/`.
+
+| Log | SHA-256 |
+| --- | --- |
+| `live-probe-host.log` | `87615036380b60ff6fa37c5c08623a5b6dcc8cf24099b875da8fcff30e6d5a7a` |
+| `live-probe-vm.log` | `4f20179eb23c9956d3861e2799d994b89b31406a2d85bbd222168fffe213e77f` |
+
+### Transporte da ISO alfa
+
+O job `iso` publica `iso-los-011-alpha1-<tentativa>-metadata` com as assinaturas,
+as chaves públicas, os manifestos e `ISO_PARTS.sha256`. A imagem é
+dividida em partes de até 480 MiB em ZIPs individuais com nomes
+`iso-los-011-alpha1-<tentativa>-part-00` a `iso-los-011-alpha1-<tentativa>-part-04`, conforme
+o tamanho da imagem. A retenção desses artefatos continua em sete
+dias. O limite por parte deixa margem para os metadados ZIP no
+download pelo conector do GitHub.
+
+O job de boot baixa os artefatos da tentativa que produziu a ISO, confere o
+manifesto das partes e recompõe a imagem em ordem numérica. O
+`scripts/prepare-release verify --internal` confere a assinatura da
+ISO, o `SHA256SUMS` assinado, a tag, o commit e o digest do arquivo
+do pacman antes de iniciar o QEMU. Os fingerprints são propagados
+pelo job `iso` e registrados no log dessa execução.
+
+Para reconstituir a imagem para um teste local, extraia os ZIPs da
+mesma tentativa em um diretório. Confira o `ISO_PARTS.sha256`, concatene
+os arquivos `distro-0.1.0-x86_64.iso.part-*` em ordem numérica e aplique
+a [verificação do bundle](../RELEASE.md#verificar-um-bundle-baixado),
+com os fingerprints registrados na execução e o modo `--internal`.
+
+O ensaio local executou os trechos Bash da divisão e da remontagem
+com um arquivo sintético assinado de 2.147.483.647 bytes. Os cinco
+ZIPs de teste usaram armazenamento sem compressão. O maior tinha
+503.316.640 bytes. O SHA-256 original e o remontado coincidiram em
+`eb57cced5ef9f117543d0d7c6bb77bda0b83ceeb11f87dccbe25eb88e0582add`.
+A remontagem recusou partes ausentes, extras ou alteradas. Também
+recusou uma parte adulterada com o manifesto de transporte recalculado,
+um commit divergente e um fingerprint diferente do esperado. A
+seleção dos nomes incluiu somente a tentativa que produziu a ISO.
+O log `work/los-011-review/iso-transfer.log` tem SHA-256
+`feec4d798c021b6ea9bf9978f3f2c25fd640c751f80bf1cb24210d6d119f053e`.
+O ensaio comprova a remontagem e a verificação local. O upload e o
+download dos ZIPs pelo Actions ainda precisam ser exercitados com a alfa.
+
 ## Critérios pendentes
 
 O aceite permanece pendente para a candidata registrada nas LOS-009 e
