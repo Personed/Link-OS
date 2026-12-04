@@ -1,6 +1,6 @@
 # Validação
 
-Verificações executadas em 3 de dezembro de 2026. O checkout começou sem commits ou arquivos do projeto. O host é Debian 13 x86_64, com kernel `6.18.64`. Os testes de pacman usaram um contêiner Arch oficial e descartável. Os discos e o boot do host permaneceram fora dos testes.
+A primeira rodada local ocorreu em 3 de dezembro de 2026 em Debian 13 x86_64, com kernel `6.18.64`. Os testes de pacman usaram um contêiner Arch oficial e descartável. As verificações posteriores em VM têm seus próprios relatórios.
 
 A primeira ISO de desenvolvimento é registrada no [relatório da LOS-009](planning/ISO_BUILD_VALIDATION.md).
 
@@ -23,9 +23,9 @@ Os artefatos de teste estão em `work/local-validation/`. `initial/x86_64/` e `u
 
 ## Nível 2 · VM
 
-Pendente. No contêiner Arch, `pacman -Sy --noconfirm` retornou `CONNECT tunnel failed, response 403` para `fastly.mirror.pkgbuild.com` e `geo.mirror.pkgbuild.com`. A política de rede publicada impediu acrescentar esses destinos à instância. O host Debian também não disponibiliza `qemu-system-x86_64`, OVMF nem `/dev/kvm`. A verificação do perfil usou o repositório parcial de desenvolvimento. Nenhum `mkarchiso` completo produziu uma ISO.
+A candidata da LOS-009 iniciou por UEFI em QEMU com OVMF e TCG. O ensaio live verificou terminal Wayland, rede virtual, abertura do instalador e saída da sessão. O relatório registra os resultados por memória, o diagnóstico de horário e o alcance dos testes de rede. [LOS-010](planning/LIVE_BOOT_VALIDATION.md)
 
-Em um builder Arch com os espelhos disponíveis, execute `scripts/build-packages`, `scripts/build-repo` e `scripts/build-iso`. Use [INSTALL.md](INSTALL.md) para iniciar a mídia em UEFI, instalar em um disco virtual vazio e reiniciar. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado.
+A instalação em disco vazio, o primeiro boot persistente e a atualização continuam pendentes. Use a candidata e siga o procedimento de instalação em VM com acesso aos mirrors do Arch. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado. [Guia de instalação](INSTALL.md)
 
 ## Nível 3 · Hardware
 

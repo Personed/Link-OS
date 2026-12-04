@@ -30,7 +30,7 @@ O arquivo `system.qcow2` é o único disco gravável da VM. O OVMF escreve vari�
 
 ## Instalar pelo ambiente live
 
-1. Aguarde a sessão Hyprland e a Caelestia. Use a sessão live para confirmar rede e abrir o terminal pelo menu de aplicações ou com `Super+Enter`. Se o display impedir o primeiro teste, use o console live em `Ctrl+Alt+F2`.
+1. Aguarde a sessão Hyprland e a Caelestia. Use a sessão live para confirmar rede e abrir o terminal pelo menu de aplicações ou com `Super+Enter`. Se a sessão ficar em `graphical.target is queued for start`, abra o console live em `Ctrl+Alt+F2` e execute `nmcli device status`, `timedatectl timesync-status` e `systemctl list-jobs`. O live aguarda a sincronização NTP antes de inicializar o chaveiro do pacman. Com a rede e o horário disponíveis, volte à sessão em `Ctrl+Alt+F1`. [Ensaio do boot live](planning/LIVE_BOOT_VALIDATION.md)
 2. Execute `sudo distro-install --dry-run` para conferir se o Archinstall lê o layout. Informe o disco inteiro que o programa listar, normalmente `/dev/vda`, e os dados do novo sistema. Este modo executa o `--dry-run --offline` do Archinstall.
 3. Execute `sudo distro-install`. Selecione novamente o disco inteiro da VM, configure hostname, usuário, locale UTF-8, mapa do teclado e fuso. Digite a confirmação com o caminho do disco quando solicitada e escolha a senha da conta instalada.
 4. Quando o instalador concluir, desligue a VM. Execute `"${qemu[@]}"` na mesma sessão de terminal, sem a ISO, preservando os arquivos `system.qcow2` e `OVMF_VARS.fd`.
