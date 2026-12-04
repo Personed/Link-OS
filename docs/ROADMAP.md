@@ -3,12 +3,12 @@
 | Marco | Estado | Critério de conclusão |
 | --- | --- | --- |
 | Pacotes próprios e pacman | Validado em contêiner Arch | Repositório rejeitado antes da confiança, pacote instalado e atualizado com assinatura |
-| Build do desktop e ISO | Implementado, build integral pendente | Resolver dependências oficiais, compilar as receitas externas e emitir ISO e manifesto UEFI |
-| Instalação e atualização em VM | Integração implementada, ciclo pendente | Iniciar live, instalar em disco virtual vazio, reiniciar, validar desktop e serviços, e atualizar `distroctl` |
+| Build do desktop e ISO | ISO produzida e reconstruída em VM | [Relatório de construção e comparação](planning/ISO_BUILD_VALIDATION.md) |
+| Instalação e atualização em VM | Boot live verificado em UEFI | Instalar em disco virtual vazio, reiniciar, validar desktop e serviços, e atualizar `distroctl` |
 | Publicação | Workflows implementados, infraestrutura pendente | Runner Arch descartável, origem HTTPS, chave de produção e workflow executado na tag autorizada |
 | Hardware | Pendente | Testar GPUs, escalas, monitores, suspensão e consumo |
 
-O marco prioritário é executar o build completo em uma VM Arch com espelhos disponíveis e usar a ISO gerada no ciclo de [INSTALL.md](INSTALL.md).
+O próximo passo é instalar a candidata em disco virtual vazio com acesso aos espelhos do Arch. [Guia de instalação](INSTALL.md) · [Relatório do boot live](planning/LIVE_BOOT_VALIDATION.md)
 
 ## Unify
 
