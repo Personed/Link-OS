@@ -65,6 +65,12 @@
       "title": "Unify futuro",
       "objective": "Integrar o Unify conforme as capacidades upstream amadurecerem, sem bloquear a primeira aceitação de uso diário.",
       "order": 7
+    },
+    {
+      "id": "M8",
+      "title": "Desempenho e otimização nativa",
+      "objective": "Medir, otimizar e validar kernel, binários, gráficos, memória, I/O e jogos diretamente nos componentes existentes, preservando design e funcionalidades; evolução paralela sem alterar G1–G8.",
+      "order": 8
     }
   ],
   "gates": [
@@ -208,6 +214,11 @@
       "title": "Como atualizar o projeto",
       "description": "Issues, evidências e automação do painel.",
       "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/PROJECT_OPERATIONS.md"
+    },
+    {
+      "title": "Plano de desempenho",
+      "description": "Baseline, experimentos A/B, otimizações nativas, metas e regras de promoção.",
+      "url": "https://github.com/Personed/Link-OS/blob/main/docs/planning/PERFORMANCE.md"
     }
   ],
   "isoWorkflowFiles": [

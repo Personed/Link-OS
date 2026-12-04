@@ -22,8 +22,9 @@ A estrutura de gestão deve ser reconciliada com esse commit. Sua conclusão org
 | M5 — Release e integridade | Preparar entrega pública verificável | Assinaturas, fontes, publicação, instruções e limitações coerentes com os artefatos | M1–M4 |
 | M6 — Hardware e uso diário | Validar o perfil pessoal e a estabilidade continuada | Gates G7 e G8 aprovados no candidato identificado | M5 e decisão futura do mantenedor |
 | M7 — Unify | Integrar progressivamente a central de aplicativos | Capacidades reais, pacote e experiência aprovados | M0; evolução independente do Unify |
+| M8 — Desempenho e otimização nativa | Medir e otimizar kernel, binários, gráficos, memória, I/O e jogos sem nova camada obrigatória | A/B reproduzível, equivalência visual/funcional, regressões avaliadas, ganhos comprovados ou hipóteses rejeitadas com evidência | M0 para protocolo; M2/M3 para baseline instalado; M6 e autorização para validação física |
 
-M7 é uma evolução paralela. A interface gráfica completa do Unify não bloqueia os marcos básicos, a menos que o mantenedor a acrescente explicitamente ao escopo obrigatório.
+M7 e M8 são evoluções paralelas. Não bloqueiam os marcos básicos nem alteram G1–G8. Defeitos reais impeditivos continuam sujeitos às regras de bloqueio existentes. A promoção de otimizações exige revalidação dos gates afetados.
 
 ## Critérios por marco
 
@@ -76,6 +77,10 @@ Fortnite permanece no escopo pessoal solicitado. Seu aceite exige evidência no 
 A integração começa pela revisão do estado real de [Personed/Unify](https://github.com/Personed/Unify), seguida de empacotamento e testes das capacidades existentes.
 
 A promoção à central padrão depende da maturidade dos backends, da interface e do tratamento de falhas. O Link-OS não assumirá funcionalidades apenas porque estão previstas no plano do Unify.
+
+### M8 — Desempenho e otimização nativa
+
+Começar por LOS-039 (protocolo de benchmarks), seguido de baseline instalado e experimentos isolados. Avaliar drivers por hardware, kernel linux-link experimental, builds seletivas, ZRAM/reclaim, Hyprland, Caelestia/Quickshell, boot/I/O, jogos e migração seletiva para Rust. Não reescrever o Linux, adicionar um intermediário obrigatório ou reduzir o design. Validar comparativamente em hardware apenas após autorização. Ver [plano de desempenho](PERFORMANCE.md).
 
 ## Estados de entrega
 

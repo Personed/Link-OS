@@ -31,6 +31,8 @@ O site de acompanhamento não possui credenciais do usuário e não executa inst
 
 A composição inicial é x86_64/UEFI com linux-zen. A seleção final de versões deve ser fixada no conjunto usado para construir cada ISO. O perfil archiso precisa manter coerência entre kernel, módulos, presets de initramfs e configuração de boot.
 
+O marco M8 avaliará kernel upstream/Zen/CachyOS, sched_ext, MGLRU, PSI, cgroups v2 e variantes de build por evidência. Uma variante linux-link é experimental, não substitui o kernel estável sem ensaios e mantém recuperação e módulos compatíveis. O Linux não será reescrito em Rust; usar Rust for Linux apenas em novos componentes justificados. O caminho crítico não terá daemon intermediário obrigatório: otimizar diretamente kernel, drivers, compositor e serviços existentes. O perfil EAC fica separado e não recebe alterações incompatíveis com sua cadeia de confiança. Consultar [PERFORMANCE.md](PERFORMANCE.md).
+
 Liquorix e LTS são extensões posteriores. O caminho EAC é um perfil de inicialização próprio, quando integrado, e preserva as condições de confiança exigidas pela implementação escolhida.
 
 Flags de compilação específicas da máquina de build não devem ser impostas a binários distribuídos sem uma definição explícita do conjunto mínimo de instruções suportado.

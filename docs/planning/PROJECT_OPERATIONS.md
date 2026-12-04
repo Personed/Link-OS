@@ -124,7 +124,7 @@ Preserve esse marcador ao editar a issue. O título sozinho não é a chave de a
 | priority:P0 ou release:blocker em issue aberta | Bloqueia a aprovação da release enquanto permanecer aberta |
 | readiness:required | Escopo obrigatório do planejamento |
 | readiness:optional | Evolução fora do aceite obrigatório |
-| phase:M0 a phase:M7 | Marco correspondente |
+| phase:M0 a phase:M8 | Marco correspondente |
 | area:* e kind:* | Classificação temática e tipo de trabalho |
 
 Ao resolver um bloqueio, remova status:blocked e registre o resultado. Checkboxes no corpo ajudam o trabalho humano, mas não substituem o registro de evidência.
@@ -194,7 +194,7 @@ Os estados admitidos são **pending**, **passed** e **failed**. Um resultado apr
 - **summary:** descrição concreta do ensaio e do resultado.
 - **artifactSha256:** digest da ISO quando o requisito pertence ao candidato.
 
-LOS-009 e as tarefas M2–M6 exigem commit e digest correspondentes ao candidato. Os pré-requisitos LOS-004–008 podem ser verificados por commit e evidências dos componentes antes da primeira ISO; o gate G2 revisa sua integração na candidata. Isso permite concluir a preparação do build antes de construir a imagem. As tarefas documentais de M0 e as evoluções opcionais de M7 podem ter evidência sem uma ISO, conforme seu escopo.
+LOS-009 e as tarefas M2–M6 exigem commit e digest correspondentes ao candidato. Os pré-requisitos LOS-004–008 podem ser verificados por commit e evidências dos componentes antes da primeira ISO; o gate G2 revisa sua integração na candidata. Isso permite concluir a preparação do build antes de construir a imagem. As tarefas documentais de M0 e as evoluções opcionais de M7 e M8 podem ter evidência sem uma ISO, conforme seu escopo. Em M8, ensaios em uma ISO registram o digest correspondente no relatório, e ensaios físicos registram hardware e autorização do mantenedor; resultados virtuais não validam hardware real. Consultar [PERFORMANCE.md](PERFORMANCE.md).
 
 Preencha somente valores observados. Resultados inválidos ou sem metadados suficientes devem ser corrigidos na evidência; a regra do validador não deve ser enfraquecida para forçar uma aprovação.
 
