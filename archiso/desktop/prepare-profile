@@ -25,6 +25,9 @@ profile=$(realpath -m -- "$4")
 cp -a -- "$releng" "$profile"
 airootfs="$profile/airootfs"
 systemd="$airootfs/etc/systemd/system"
+# Match the UEFI media's boot modes while keeping the archiso media and loop hooks.
+sed -i -E '/^HOOKS=\(/ s/ (memdisk|archiso_pxe_[[:alnum:]_]+)\b//g' \
+    "$airootfs/etc/mkinitcpio.conf.d/archiso.conf"
 rm -rf -- "$profile/syslinux" "$profile/grub" "$airootfs/etc/systemd/network" \
     "$airootfs/etc/systemd/networkd.conf.d" "$systemd/cloud-init.target.wants" \
     "$systemd/getty@tty1.service.d" "$systemd/network-online.target.wants" \
@@ -69,6 +72,7 @@ ln -s -- ../pacman-init.service "$systemd/multi-user.target.wants/pacman-init.se
         "$DISTRO_ID" "${DISTRO_ID^^}_${DISTRO_VERSION//./_}" "$DISTRO_NAME" "$DISTRO_NAME Live" "$DISTRO_VERSION"
     printf 'install_dir=%q\narch=%q\n' "$DISTRO_INSTALL_DIR" "$DISTRO_ARCH"
     printf 'bootmodes=(uefi.systemd-boot)\nkernel_params_%s=zswap.enabled=0\n' "$DISTRO_ARCH"
+    printf 'airootfs_image_tool_options=(-comp zstd -Xcompression-level 9 -b 1M)\n'
     printf 'file_permissions["/etc/sudoers.d/50-%s-live"]="0:0:440"\n' "$DISTRO_ID"
     printf 'unset '\''file_permissions[/root/.automated_script.sh]'\'' '\''file_permissions[/usr/local/bin/livecd-sound]'\''\n'
 } >> "$profile/profiledef.sh"

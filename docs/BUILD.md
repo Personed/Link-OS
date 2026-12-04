@@ -99,6 +99,11 @@ scripts/build-iso
 
 O primeiro comando verifica a chave, as assinaturas do repositório e o arquivo-fonte fixado do archiso, depois gera o perfil em `work/iso/build.*/desktop/`. Pode ser executado fora do Arch com Bash, OpenSSL, GnuPG, curl, tar e Python. O segundo exige um repositório completo registrado com o mesmo snapshot, confere os hashes dos bancos e a versão do Archinstall e entrega os bancos verificados ao `mkarchiso`. Os pacotes oficiais são baixados do Archive. A ISO e o manifesto `packages.txt` ficam em `out/`. Use `DISTRO_ARCHISO_ARCHIVE` com uma cópia local do arquivo-fonte com o mesmo SHA-256 para executar o passo de perfil sem baixar novamente.
 
+O perfil UEFI mantém os hooks `archiso` e `archiso_loop_mnt` do
+releng. A preparação remove os hooks de MEMDISK e PXE do initramfs.
+O SquashFS da sessão live usa compressão Zstd nível 9.
+[Ensaios de construção e reconstrução](planning/ISO_BUILD_VALIDATION.md)
+
 A configuração do instalador foi conferida com Archinstall 4.5 no commit
 `78982a624824aa415f59bf88c515676a589e3c55`. O arquivo-fonte desse commit teve
 SHA-256 `802a4d3065c1d05f005648a9a39389e12aad566cb04c66b3f57487a13420a3eb`.
