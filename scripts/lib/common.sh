@@ -108,10 +108,11 @@ fingerprint_of() {
     listing=$(gpg --batch --homedir "$homedir" --with-colons --show-keys "$key") ||
         die "chave OpenPGP inválida: $key"
     awk -F: '
+        $1 == "sec" || $1 == "ssb" { secret=1 }
         $1 == "pub" { primary=1; keys++ }
         $1 == "sub" { primary=0 }
         $1 == "fpr" && primary { fingerprint=$10; primary=0 }
-        END { if (keys != 1 || !fingerprint) exit 1; print fingerprint }
+        END { if (secret || keys != 1 || !fingerprint) exit 1; print fingerprint }
     ' <<< "$listing"
 }
 

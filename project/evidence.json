@@ -94,6 +94,18 @@
       ],
       "summary": "O relatório docs/planning/DESKTOP_STACK_VALIDATION.md registra a incompatibilidade do Quickshell oficial, o build corrigido com 20 pacotes assinados, a resolução limpa e a substituição do pacote oficial pelo pacman. Em QEMU TCG, Qt 6.12.1 coincidiu no build e em execução, Hyprland carregou a configuração e as camadas do Caelestia, o launcher abriu e fechou e os plugins nativos foram carregados. O ensaio terminou com código 0 e desligamento normal. O relatório identifica os digests do repositório de componentes e do log serial."
     },
+    "LOS-008": {
+      "status": "passed",
+      "commit": "367a8f81cbf4d1fbc9553c7767bd9114227b2e3a",
+      "environment": "vm",
+      "validatedAt": "2026-12-03T21:28:45-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/8",
+        "https://github.com/Personed/Link-OS/pull/45",
+        "https://archive.archlinux.org/repos/2026/12/03/"
+      ],
+      "summary": "O relatório docs/planning/REPOSITORY_TRUST_VALIDATION.md identifica os 20 pacotes reassinados, os bancos e o fingerprint de desenvolvimento. Em QEMU TCG, as unidades do perfil inicializaram a confiança no live e o instalador empacotado importou a chave no destino separado. O pacman verificou a instalação e o endpoint HTTP persistente. A chave desconhecida, a assinatura inválida do banco e um pacote alterado foram recusados com saída 1. O ensaio de componentes terminou com código 0 e desligamento normal."
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
