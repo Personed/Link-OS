@@ -16,6 +16,8 @@ env:
   DISTRO_REPO_URL: ${{ vars.DISTRO_REPO_URL }}
   DISTRO_SIGNING_FINGERPRINT: ${{ vars.DISTRO_SIGNING_FINGERPRINT }}
   DISTRO_SIGNING_KEY_PUBLIC_ASC: ${{ vars.DISTRO_SIGNING_KEY_PUBLIC_ASC }}
+  DISTRO_ARTIFACT_SIGNING_FINGERPRINT: ${{ vars.DISTRO_ARTIFACT_SIGNING_FINGERPRINT }}
+  DISTRO_ARTIFACT_SIGNING_KEY_PUBLIC_ASC: ${{ vars.DISTRO_ARTIFACT_SIGNING_KEY_PUBLIC_ASC }}
   DISTRO_REPO_BUCKET: ${{ vars.DISTRO_REPO_BUCKET }}
   DISTRO_REPO_PREFIX: ${{ vars.DISTRO_REPO_PREFIX }}
   DISTRO_AWS_ROLE_ARN: ${{ vars.DISTRO_AWS_ROLE_ARN }}
@@ -41,7 +43,12 @@ jobs:
             echo 'Execute a release em uma tag existente vX.Y.Z que corresponda a DISTRO_VERSION.' >&2
             exit 1
           fi
+          if [[ "$GITHUB_REF_PROTECTED" != true ]]; then
+            echo 'A tag da release precisa estar protegida pelas regras do repositório.' >&2
+            exit 1
+          fi
           for setting in DISTRO_REPO_URL DISTRO_SIGNING_FINGERPRINT DISTRO_SIGNING_KEY_PUBLIC_ASC \
+              DISTRO_ARTIFACT_SIGNING_FINGERPRINT DISTRO_ARTIFACT_SIGNING_KEY_PUBLIC_ASC \
               DISTRO_REPO_BUCKET DISTRO_REPO_PREFIX DISTRO_AWS_ROLE_ARN DISTRO_AWS_REGION; do
             if [[ -z "${!setting}" ]]; then
               echo "Variável de produção ausente: $setting." >&2
@@ -52,8 +59,14 @@ jobs:
             echo 'DISTRO_REPO_URL precisa ser a URL HTTPS do diretório x86_64, sem barra final.' >&2
             exit 1
           fi
-          if [[ ! "$DISTRO_SIGNING_FINGERPRINT" =~ ^[0-9A-F]{40}$ ]]; then
-            echo 'DISTRO_SIGNING_FINGERPRINT precisa ser o fingerprint primário OpenPGP de 40 dígitos hexadecimais maiúsculos.' >&2
+          for setting in DISTRO_SIGNING_FINGERPRINT DISTRO_ARTIFACT_SIGNING_FINGERPRINT; do
+            if [[ ! "${!setting}" =~ ^[0-9A-F]{40}$ ]]; then
+              echo "$setting precisa ser um fingerprint primário OpenPGP de 40 dígitos hexadecimais maiúsculos." >&2
+              exit 1
+            fi
+          done
+          if [[ "$DISTRO_SIGNING_FINGERPRINT" == "$DISTRO_ARTIFACT_SIGNING_FINGERPRINT" ]]; then
+            echo 'Os fingerprints do pacman e dos artefatos precisam ser distintos.' >&2
             exit 1
           fi
       - name: Validar fontes e ferramenta Rust
@@ -89,7 +102,7 @@ jobs:
   signed-repo:
     needs: packages
     runs-on: [self-hosted, Linux, X64, archlinux, distro-build]
-    environment: release-signing
+    environment: repository-signing
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -173,19 +186,23 @@ jobs:
           sudo apt-get install -y xorriso
       - name: Verificar ISO e repositório e assinar artefatos
         env:
-          DISTRO_SIGNING_KEY_B64: ${{ secrets.DISTRO_SIGNING_KEY_B64 }}
+          DISTRO_ARTIFACT_SIGNING_KEY_B64: ${{ secrets.DISTRO_ARTIFACT_SIGNING_KEY_B64 }}
         run: |
-          : "${DISTRO_SIGNING_KEY_B64:?Secret de produção DISTRO_SIGNING_KEY_B64 ausente}"
+          : "${DISTRO_ARTIFACT_SIGNING_KEY_B64:?Secret de produção DISTRO_ARTIFACT_SIGNING_KEY_B64 ausente}"
           export GNUPGHOME
           GNUPGHOME="$(mktemp -d)"
           trap 'gpgconf --homedir "$GNUPGHOME" --kill all; rm -rf -- "$GNUPGHOME"' EXIT
-          printf '%s' "$DISTRO_SIGNING_KEY_B64" | base64 --decode | gpg --batch --import
-          unset DISTRO_SIGNING_KEY_B64
+          printf '%s' "$DISTRO_ARTIFACT_SIGNING_KEY_B64" | base64 --decode | gpg --batch --import
+          unset DISTRO_ARTIFACT_SIGNING_KEY_B64
           source ./project.conf
+          artifact_key="$DISTRO_ID-release-signing.asc"
+          printf '%s\n' "$DISTRO_ARTIFACT_SIGNING_KEY_PUBLIC_ASC" >"work/artifacts/$artifact_key"
           tar -C work -xf work/artifacts/signed-repo.tar
-          scripts/prepare-release --key-file "$DISTRO_ID-signing.asc" prepare \
+          scripts/prepare-release --fingerprint "$DISTRO_ARTIFACT_SIGNING_FINGERPRINT" --key-file "$artifact_key" prepare \
             --iso work/iso --repo "work/repo/$DISTRO_ARCH" --output work/release \
-            --repo-name "$DISTRO_REPO" --repo-url "$DISTRO_REPO_URL" --tag "$GITHUB_REF_NAME"
+            --repo-name "$DISTRO_REPO" --repo-url "$DISTRO_REPO_URL" --tag "$GITHUB_REF_NAME" \
+            --artifact-public-key "work/artifacts/$artifact_key" --repository-key-file "$DISTRO_ID-signing.asc" \
+            --repository-fingerprint "$DISTRO_SIGNING_FINGERPRINT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-bundle
@@ -228,7 +245,9 @@ jobs:
           source ./project.conf
           scripts/release-repo --repo-url "$DISTRO_REPO_URL" --key-file "$DISTRO_ID-signing.asc" \
             publish work/release --repo-name "$DISTRO_REPO" \
-            --bucket "$DISTRO_REPO_BUCKET" --prefix "$DISTRO_REPO_PREFIX"
+            --bucket "$DISTRO_REPO_BUCKET" --prefix "$DISTRO_REPO_PREFIX" \
+            --artifact-key-file "$DISTRO_ID-release-signing.asc" --artifact-fingerprint "$DISTRO_ARTIFACT_SIGNING_FINGERPRINT" \
+            --expected-tag "$GITHUB_REF_NAME" --expected-commit "$(git rev-parse HEAD)"
 
   publish-release:
     needs: publish-repo
@@ -250,11 +269,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           source ./project.conf
-          scripts/prepare-release --key-file "$DISTRO_ID-signing.asc" verify work/release
+          artifact_key="$DISTRO_ID-release-signing.asc"
+          scripts/prepare-release --fingerprint "$DISTRO_ARTIFACT_SIGNING_FINGERPRINT" --key-file "$artifact_key" \
+            verify work/release --repository-key-file "$DISTRO_ID-signing.asc" \
+            --repository-fingerprint "$DISTRO_SIGNING_FINGERPRINT" \
+            --expected-tag "$GITHUB_REF_NAME" --expected-commit "$(git rev-parse HEAD)"
           shopt -s nullglob
           images=(work/release/*.iso)
           iso="${images[0]}"
           gh release create "$GITHUB_REF_NAME" "$iso" "$iso.sig" \
             work/release/{packages.txt,sources.json,build-info.json,release-notes.md,SHA256SUMS,SHA256SUMS.sig} \
-            "work/release/$DISTRO_ID-signing.asc" \
+            "work/release/$DISTRO_ID-signing.asc" "work/release/$artifact_key" \
             --verify-tag --notes-file work/release/release-notes.md

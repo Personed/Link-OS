@@ -1,8 +1,9 @@
 # Construção assinada e publicação
 
 O workflow [Release](../.github/workflows/release.yml) roda em uma tag
-`vX.Y.Z` que corresponda a `DISTRO_VERSION` em `project.conf`. A tag deve
-existir no GitHub. O acionamento manual usa a mesma referência, por exemplo
+`vX.Y.Z` que corresponda a `DISTRO_VERSION` em `project.conf`. Crie uma
+regra ativa do repositório que proteja essas tags. O workflow exige que
+o GitHub reconheça a proteção da referência. O acionamento manual usa a mesma referência, por exemplo
 `gh workflow run release.yml --ref v0.1.0`. A CI de pull requests executa
 `scripts/check` no Ubuntu hospedado pelo GitHub.
 
@@ -31,40 +32,43 @@ Runners → New self-hosted runner** do repositório, acrescente
 inicie `run.sh` e descarte a VM depois do job. A capacidade dessa infraestrutura
 precisa ser verificada com uma execução real do workflow.
 
-Crie três ambientes no GitHub com implantação restrita às tags protegidas
+Crie quatro ambientes no GitHub com implantação restrita às tags protegidas
 `v*.*.*`, e revisores para cada etapa de produção.
 
-- `release-signing` contém apenas o secret da chave privada e autoriza assinatura de pacman, ISO e checksums em jobs separados.
+- `repository-signing` contém apenas o secret do pacman e autoriza a assinatura dos pacotes e bancos.
+- `release-signing` contém apenas o secret dos artefatos e autoriza a assinatura da ISO e do arquivo de checksums.
 - `pacman-production` autoriza o deploy por OIDC na AWS.
 - `github-release` autoriza a criação de release com permissão `contents: write` somente nesse job.
 
-## Variáveis e chave
+## Variáveis e chaves
 
 Cadastre as variáveis de repositório abaixo.
 
 | Variável | Valor |
 | --- | --- |
 | `DISTRO_REPO_URL` | URL HTTPS pública do diretório final da arquitetura. Exemplo `https://packages.example.org/distro/x86_64`, sem barra final. |
-| `DISTRO_SIGNING_FINGERPRINT` | Fingerprint primário OpenPGP de 40 dígitos hexadecimais maiúsculos, obtido por canal autenticado. |
-| `DISTRO_SIGNING_KEY_PUBLIC_ASC` | Exportação ASCII da única chave pública que corresponde ao fingerprint. |
+| `DISTRO_SIGNING_FINGERPRINT` | Fingerprint primário OpenPGP do pacman, com 40 dígitos hexadecimais maiúsculos. |
+| `DISTRO_SIGNING_KEY_PUBLIC_ASC` | Exportação pública ASCII da chave do pacman, distribuída como `distro-signing.asc`. |
+| `DISTRO_ARTIFACT_SIGNING_FINGERPRINT` | Fingerprint primário OpenPGP distinto, usado pela ISO e pelo arquivo de checksums, no mesmo formato. |
+| `DISTRO_ARTIFACT_SIGNING_KEY_PUBLIC_ASC` | Exportação pública ASCII da chave dos artefatos, distribuída como `distro-release-signing.asc`. |
 | `DISTRO_REPO_BUCKET` | Bucket AWS S3 de origem. |
 | `DISTRO_REPO_PREFIX` | Prefixo sem barras nas pontas, como `distro/x86_64`. |
 | `DISTRO_AWS_REGION` | Região do bucket. |
 | `DISTRO_AWS_ROLE_ARN` | Role assumida via OIDC para publicar nesse prefixo. |
 
-Gere o valor público com `gpg --armor --export "$DISTRO_SIGNING_FINGERPRINT"`.
+Gere cada valor público com `gpg --armor --export FINGERPRINT_PUBLICO`.
 O empacotamento do keyring e a preparação da release recusam arquivos
 públicos que contenham material privado.
 
-No ambiente `release-signing`, cadastre `DISTRO_SIGNING_KEY_B64` com a
-exportação privada codificada em base64. Use uma subchave de assinatura
-dedicada ao CI, sem prompt de senha, com a chave primária mantida offline.
-Importe a exportação em um `GNUPGHOME` descartável e confirme antes do uso que
-ela consegue assinar em modo `--batch`. O workflow importa o secret de forma
-temporária, limita seu uso aos passos de assinatura e remove o diretório ao
-terminar. Publique o fingerprint da chave por um canal independente.
-Chaves geradas pelos scripts no modo desenvolvimento são locais e têm outro
-fingerprint.
+Cadastre `DISTRO_SIGNING_KEY_B64` em `repository-signing` e
+`DISTRO_ARTIFACT_SIGNING_KEY_B64` em `release-signing`. Cada secret
+contém a exportação privada em base64 da sua subchave de assinatura
+dedicada ao CI. Mantenha as primárias offline e confira que as
+subchaves assinam em modo `--batch` em `GNUPGHOME` descartável.
+O workflow importa cada secret apenas no passo correspondente e
+remove o diretório temporário ao terminar. Divulgue os fingerprints
+públicos por um canal independente. O modo de desenvolvimento ainda
+permite verificar bundles locais com a mesma chave para ambos os usos.
 
 Configure a trust policy da role OIDC com audience `sts.amazonaws.com` e
 subject `repo:OWNER/REPO:environment:pacman-production`. Limite a role a
@@ -92,18 +96,21 @@ A preparação confirma uma entrada UEFI no catálogo El Torito, verifica
 cada pacote, banco e assinatura e cria o inventário da ISO, o registro
 de fontes e o registro do ambiente. `sources.json` inclui o manifesto do
 snapshot, as origens dos pacotes e os arquivos reaproveitados.
-`build-info.json` registra o commit, as ferramentas, o fingerprint e o
+`build-info.json` registra o commit, as ferramentas, os fingerprints e o
 hash do tar distribuído ao job de deploy. Uma reprodução byte a byte
 exige também controlar o ambiente, os timestamps e o determinismo dos
 builds.
 
-O deploy publica pacotes e assinaturas antes de atualizar os aliases pacman
+Antes de acessar o bucket, o deploy confere a tag e o commit assinados,
+a chave pacman e as assinaturas de todos os pacotes e bancos. O deploy
+publica pacotes e assinaturas antes de atualizar os aliases pacman
 e confirma o conteúdo pela URL pública antes do job de GitHub Releases. A
 atualização de um par banco/assinatura exige duas gravações no S3. Se um
 cliente consultar o par durante essa janela, a verificação estrita falha
 até a próxima sincronização. Pacotes de versões anteriores permanecem
 no bucket para clientes que ainda tenham o banco anterior. O marcador
-`release.json` registra a versão e impede que a automação faça downgrade.
+`release.json` registra a versão, impede downgrade e exige o mesmo
+arquivo pacman para repetir a publicação da mesma tag.
 Se a ativação falhar, o script tenta restaurar os aliases e o marcador
 anteriores que estavam presentes no início do deploy. Na primeira
 publicação, aliases criados antes da falha podem continuar acessíveis.
@@ -122,21 +129,23 @@ o arquivo e sua assinatura em armazenamento de objetos HTTPS com acesso
 público, associe a URL estável às notas da release e mantenha no GitHub o
 inventário, a chave pública e o arquivo de checksums assinado. Esse caminho
 externo para a ISO requer configuração de hospedagem e publicação próprias.
+O critério G6 atual também exige um asset `.iso` na release do GitHub.
 [Limites do GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas)
 
 ## Verificar um bundle baixado
 
-Baixe todos os assets da release no mesmo diretório e obtenha o fingerprint
-esperado por um canal independente. Com este repositório e GnuPG instalados,
+Baixe todos os assets da release no mesmo diretório e obtenha os fingerprints
+esperados por um canal independente. Com este repositório e GnuPG instalados,
 use o comando abaixo.
 
 ```bash
 source ./project.conf
-scripts/prepare-release --fingerprint FINGERPRINT_ESPERADO --key-file "$DISTRO_ID-signing.asc" \
-  verify caminho/dos/assets
+scripts/prepare-release --fingerprint FINGERPRINT_ARTEFATOS \
+  --key-file "$DISTRO_ID-release-signing.asc" verify caminho/dos/assets \
+  --repository-fingerprint FINGERPRINT_PACMAN --repository-key-file "$DISTRO_ID-signing.asc"
 ```
 
-A chave, a ISO e os manifestos públicos são cobertos pelo `SHA256SUMS`
+As duas chaves públicas, a ISO e os manifestos são cobertos pelo `SHA256SUMS`
 assinado. A assinatura destacada da ISO também é verificada. As assinaturas
 pacman autenticam os arquivos de pacote e os bancos. As assinaturas de
 Secure Boot pertencem à cadeia de boot e têm requisitos próprios descritos
