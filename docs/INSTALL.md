@@ -60,7 +60,7 @@ O pacote `linux-firmware` da base já traz as dependências de firmware dos forn
 
 Nas VMs que receberam `vulkan-virtio` como dependência da versão antiga de `distro-desktop`, preserve o driver antes de limpar pacotes órfãos com `sudo pacman -D --asexplicit vulkan-virtio`. O instalador atual já pede o driver pelo nome e o pacman o registra como instalação explícita.
 
-Se a sessão gráfica não abrir numa VM que ainda inicializa, entre em um console e use `sudo pacman -Syu vulkan-icd-loader vulkan-virtio` para restaurar os pacotes do perfil VirtIO. Para diagnosticar com Vulkan por software, instale `vulkan-swrast` na mesma transação de atualização completa. Quando houver clientes de 32 bits, use também os pacotes correspondentes de `multilib`. Em uma instalação interrompida após particionar, siga a orientação do instalador e use um disco virtual vazio ao tentar de novo.
+Se a sessão gráfica não abrir numa VM que ainda inicializa, entre em um console e use `sudo pacman -Syu vulkan-icd-loader vulkan-virtio` para restaurar os pacotes do perfil VirtIO. Para diagnosticar um aplicativo Vulkan de 64 bits por software, instale `vulkan-swrast` na transação de atualização completa e aponte `VK_DRIVER_FILES` para `/usr/share/vulkan/icd.d/lvp_icd.json` no processo em teste. Quando houver clientes de 32 bits, use também os pacotes correspondentes de `multilib`. Em uma instalação interrompida após particionar, siga a orientação do instalador e use um disco virtual vazio ao tentar de novo. [Relatório dos perfis gráficos](planning/GRAPHICS_PROFILE_VALIDATION.md)
 
 ### Repositórios e falhas de instalação
 

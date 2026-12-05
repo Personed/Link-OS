@@ -195,6 +195,17 @@
         "https://github.com/Personed/Link-OS/issues/53"
       ],
       "summary": "Protocolo versionado e CLI sob demanda. Em VM Arch Cloud, cinco janelas produziram 25 amostras de CPU, RAM e PSI, com leituras válidas de PSS e ausência representada como null. Os resumos de latência e frametimes passaram com entradas de referência. O relatório docs/planning/BENCHMARK_VALIDATION.md reúne os comandos, os hashes e o alcance da verificação."
+    },
+    "LOS-041": {
+      "status": "passed",
+      "commit": "78ef2e241afa2b7f1d0869a5220aa4869cb3b48b",
+      "environment": "vm",
+      "validatedAt": "2026-12-04T23:40:13-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/55",
+        "https://github.com/Personed/Link-OS/actions/runs/47443767187"
+      ],
+      "summary": "O instalador empacotado resolveu cinco perfis com e sem multilib. Duas VMs Arch Cloud confirmaram a seleção VirtIO e o fallback VGA pelo sysfs PCI. Os pacotes do destino foram instalados com assinatura para VirtIO e AMD com multilib, e as duas pilhas passaram pelo ciclo de atualização e reversão de componentes. O relatório docs/planning/GRAPHICS_PROFILE_VALIDATION.md registra a composição, os ensaios de VM e contêiner, e o aceite físico e da ISO pendente."
     }
   },
   "gateEvidence": {}
