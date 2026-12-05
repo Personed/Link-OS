@@ -136,17 +136,17 @@
     },
     "LOS-011": {
       "status": "pending",
-      "commit": "7ff344283abf0e89cc9c9c181494e390fb61fc58",
+      "commit": "5ed5844a34958e0255043b486e73029e88669896",
       "environment": "vm",
-      "validatedAt": "2026-12-04T18:00:06-03:00",
+      "validatedAt": "2026-12-04T21:27:39-03:00",
       "links": [
         "https://github.com/Personed/Link-OS/issues/11",
         "https://github.com/Personed/Link-OS/pull/51",
-        "https://github.com/Personed/Link-OS/blob/main/docs/planning/ISO_BUILD_VALIDATION.md",
-        "https://archive.archlinux.org/repos/2026/12/03/extra/os/x86_64/archinstall-4.5-1-any.pkg.tar.zst"
+        "https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145433912410",
+        "https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145436476558"
       ],
-      "summary": "A ISO de desenvolvimento com distro-installer 0.1.0-2 iniciou pela entrada UEFI padrão até o tuigreet. O dry-run e o cancelamento preservaram o disco. A instalação em QEMU retornou código 0 e a inspeção em leitura conferiu GPT, ESP FAT32, Btrfs com Zstd, conta, locale, rede e boot. Na mesma ISO, o HTTP 503 controlado retornou código 1 e preservou o diagnóstico do pacstrap. Os dois ensaios liberaram as montagens e passaram na busca por credenciais sintéticas nos logs privados. A candidata registrada segue indisponível. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
-      "artifactSha256": "92e1ccebf9d9f125a8e2267bb6eaabf39e18f794072fe19bc2488299f07f332e"
+      "summary": "A alfa assinada com distro-installer 0.1.0-3 iniciou por UEFI. O Archinstall 4.5 aceitou o perfil. Em QEMU, o cancelamento e o HTTP 503 nos bancos preservaram o disco vazio. O HTTP 503 nos pacotes interrompeu o pacstrap e deixou diagnóstico privado sem credenciais. A instalação confirmada retornou 0 e liberou as montagens. A inspeção em leitura conferiu GPT, ESP, Btrfs com Zstd, usuário administrativo, locale, rede, kernel e arquivos de boot. O aceite permanece pendente para a candidata registrada. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
+      "artifactSha256": "5aba53c0b9cf2f3df4f894b83d2ec2f8ad191ee0ca1a609ae8638fb08be1ef31"
     },
     "LOS-036": {
       "status": "passed",

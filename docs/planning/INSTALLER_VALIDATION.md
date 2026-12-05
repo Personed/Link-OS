@@ -346,6 +346,109 @@ A checagem cobre os bancos disponíveis naquele momento. A validação
 de downloads, montagem e escrita da revisão `0.1.0-3` exige novo ensaio
 com o pacote embarcado em uma ISO.
 
+## Alfa assinada do Actions
+
+A execução [47443767187](https://github.com/Personed/Link-OS/actions/runs/47443767187)
+usou o workflow de `3c19d3d2ffcd83a8f65fb26c08c0bd262a2d9bf8` e
+fixou os fontes da imagem em `5ed5844a34958e0255043b486e73029e88669896`.
+A tentativa 1 produziu a tag interna `test-los-011-0.1.0-build1`.
+O manifesto registra `archinstall 4.5-1` e `distro-installer 0.1.0-3`.
+
+Foram conferidos os SHA-256 publicados pelo Actions para os quatro ZIPs
+da ISO, o ZIP de metadados e o ZIP do boot. As partes foram remontadas
+após conferência de `ISO_PARTS.sha256`. A ISO resultante tem SHA-256
+`5aba53c0b9cf2f3df4f894b83d2ec2f8ad191ee0ca1a609ae8638fb08be1ef31`.
+`scripts/prepare-release verify --internal` verificou as assinaturas da
+ISO e de `SHA256SUMS`, os checksums, a tag, o commit e o digest do
+arquivo do repositório. Os fingerprints esperados vieram do
+[job de build](https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145433912410).
+
+| Chave de desenvolvimento | Fingerprint OpenPGP |
+| --- | --- |
+| Artefatos | `1A4A75AC34D606E5951A44FB09DB471BF5B4FEEC` |
+| Repositório pacman | `7AFB168C01B5770D1C79599D487748128205FDBF` |
+
+O [job de boot](https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145436476558)
+selecionou a entrada live em OVMF e confirmou `live`, UEFI, ISO9660,
+`7.3.6-zen1-2-zen` e `distro-installer 0.1.0-3` com QEMU 8.2.2, 4 GiB
+e duas vCPUs. O QCOW2 vazio de 32 GiB manteve seu SHA-256. O endpoint
+de pacotes desta alfa foi configurado para a rede local do QEMU.
+Os ZIPs da ISO expiram em 11 de dezembro de 2026 a partir de 20h22
+(horário de Brasília). Preserve a imagem e o bundle assinado para os
+próximos ensaios.
+
+### Instalação da alfa em QEMU
+
+O ensaio local usou a imagem remontada em leitura, Q35 com TCG,
+QEMU 8.2.2, OVMF `2024.02-2ubuntu0.10`, 6 GiB, quatro vCPUs
+e dois QCOW2 VirtIO vazios de 32 GiB com setores lógicos de 512 bytes.
+O console serial de diagnóstico no live configurou o relógio via SNTP
+local e apontou o pacman para um espelho de teste do Arch Linux Archive.
+Os bancos `core` e `extra` de 3 de dezembro de 2026 coincidiram com
+os hashes de [arch-snapshot.conf](../../manifests/arch-snapshot.conf).
+O usuário `live` chamou o instalador da mídia via `sudo`.
+
+O live confirmou o pacote `archinstall 4.5-1` e a interface
+`archinstall 4.5`. O script e o perfil empacotados coincidiram
+com os templates renderizados de `5ed5844`.
+
+| Arquivo na mídia | SHA-256 |
+| --- | --- |
+| `configure.py` | `757455727642368169d06fd23b363a01ca962c40ccfb9d99b7c9c55ae7552e5d` |
+| `user_configuration.json` | `30d55828b60ba9dacc750d7a1e26a6d716377e0f72c3aab1a6dddf05d6bd2eb1` |
+
+O `--dry-run` retornou 0 e validou o layout e o bootloader
+com o parser da mídia. A confirmação incorreta `APAGAR /dev/vdz`
+foi recusada com código 1 depois da prévia de `/dev/vda`, que mostrou
+GPT, ESP FAT32 de 1.024 MiB e os subvolumes `@` e `@home` com
+`compress=zstd:1`. Um HTTP 503 nos bancos oficiais gerou código 1
+e indicou a falha de sincronização antes do particionamento.
+`wipefs --no-act` confirmou que `/dev/vda` continuava sem assinaturas.
+
+Na falha de download, o espelho serviu os bancos e devolveu HTTP 503
+aos pedidos de pacotes. Após `APAGAR /dev/vdb`, o instalador criou GPT
+no disco de teste. O `pacstrap` falhou com código 1 e o wrapper mostrou
+o caminho do diagnóstico. O teste conferiu a liberação do destino,
+das montagens temporárias e do workspace de credenciais. O diagnóstico
+do Archinstall pertencia ao root, tinha modo `0600`, identificava o
+`pacstrap` e passou na busca pela senha sintética e por hashes yescrypt.
+
+Restabelecido o espelho, `APAGAR /dev/vda` iniciou a instalação do zero.
+O instalador registrou a transação de 158 pacotes da base e a de
+436 pacotes que incluiu `distro-base` e `distro-desktop`. Retornou
+código 0 e liberou o destino, as montagens temporárias e o workspace
+de credenciais. A primeira inspeção conferiu a GPT, a ESP FAT32
+e a partição Btrfs. O kernel recusou a opção de montagem
+`nologreplay` do teste. A inspeção seguinte usou `rescue=nologreplay`
+em uma VM com o disco anexado em leitura.
+
+A leitura confirmou a ESP FAT32 de 1 GiB, Btrfs em `@` e `@home` com
+`compress=zstd:1`, locale `pt_BR.UTF-8`, teclado `br-abnt2` e fuso
+`America/Sao_Paulo`. A conta de teste tinha senha yescrypt, pertencia
+ao grupo `wheel` e recebeu sua própria regra de `sudo`. O destino tinha
+NetworkManager, greetd e timesyncd habilitados, os metapacotes da
+distro, o kernel Zen, o initramfs, o executável EFI de fallback e a
+entrada do systemd-boot com as opções esperadas. O log privado do
+destino tinha modo `0600` e passou na busca pela senha e pelo hash da
+conta de teste. O `qemu-img check` conferiu os dois QCOW2 após
+o desligamento, sem erros.
+
+O disco manteve o SHA-256
+`277da7fc9bc18c5deaf6999e43d573a4bee57b5acd46eb1382a65ab30db20ac4`
+antes e depois da inspeção. O QCOW2 do cenário de falha tem SHA-256
+`39af4e6316b7c4d1a37a4d0eee95be947e82cb6d5b6a22c421f9183c5e1a49e6`.
+
+| Log sanitizado em `LOS-011-evidencias.zip` | SHA-256 |
+| --- | --- |
+| `installer-dry.log` | `ef825809d20b15dc33b77d7e04d38ea54af1474c782a47aeb3869223e2da978d` |
+| `installer-cancel.log` | `d8431e1f56625d8e46530c9b37b3c86b49b461a12617067ba8abb0283339b52c` |
+| `installer-preflight.log` | `50ce914adac31f831403e2295441734ef794ddb4e973c3cb065aae2264fde0cb` |
+| `installer-fail.log` | `edfcff162ba7dcb9017c7e8f6621096632732cd87a2778ba37f91d2685aa9132` |
+| `archinstall-failure.log` | `14a2aeb299ca4d8b88781b21e7f6484d9010468223190b72573e9320be066bb2` |
+| `installer-install.log` | `f2738436db1c774c887bf377152bb3d3440863b808c6566f57508d6bb3ee6a2e` |
+| `archinstall-success.log` | `b071d981c5a7d8ae7a643b5896cb55d991dbf8e7770e76a14e3e83e909e0d2fe` |
+| `inspecao-destino.log` | `0b1b054ec654d6aa2eb85d1873d7f2d7006017e44772621c63d8173aba440a7f` |
+
 ## Critérios pendentes
 
 O aceite permanece pendente para a candidata registrada nas LOS-009 e

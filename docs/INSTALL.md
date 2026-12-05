@@ -42,7 +42,7 @@ A primeira transação usa os mirrors do Arch. A segunda importa a chave públic
 
 Antes de particionar, o instalador consulta os bancos dos mirrors configurados no live e o banco assinado da distro na ISO. O pacman resolve as dependências da base e do desktop em um banco temporário. Se faltar uma dependência, como a versão de Qt exigida pelo `quickshell-link-os`, consulte a mensagem do pacman e configure no live um espelho completo compatível com a ISO ou use uma imagem mais recente. O teste consulta os bancos naquele momento. Alterações nos mirrors e falhas durante o download dos pacotes ainda podem interromper a instalação. [Relatório da LOS-007](planning/DESKTOP_STACK_VALIDATION.md)
 
-A validação conferiu o perfil no Archinstall oficial, testou o cancelamento com o disco vazio e concluiu a instalação em VM com `distro-installer 0.1.0-2` empacotado na ISO de desenvolvimento. O aceite da candidata registrada permanece pendente. [LOS-011](planning/INSTALLER_VALIDATION.md)
+A alfa assinada com `distro-installer 0.1.0-3` passou pelo boot UEFI e pela instalação em QEMU. O ensaio verificou o perfil no Archinstall 4.5, o cancelamento com o disco vazio, a rejeição de bancos indisponíveis antes de particionar e a limpeza após falha no download. O aceite da candidata registrada permanece pendente. [LOS-011](planning/INSTALLER_VALIDATION.md)
 
 ## Verificar após reiniciar
 
