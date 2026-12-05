@@ -30,6 +30,18 @@ MIB = 1024 * 1024
 MIN_DISK_BYTES = 24 * 1024 * MIB
 COMPRESSION = "compress=zstd:1"
 DISTRO_PACKAGES = (f"{DISTRO}-base", f"{DISTRO}-desktop")
+GRAPHICS_DRIVERS = {
+    "virtio": "vulkan-virtio",
+    "amd": "vulkan-radeon",
+    "intel": "vulkan-intel",
+    "nvidia": "vulkan-nouveau",
+    "generic": "vulkan-swrast",
+}
+DISPLAY_VENDORS = {0x1002: "amd", 0x8086: "intel", 0x10DE: "nvidia"}
+MULTILIB_REPOSITORY = (
+    "[multilib]\nSigLevel = Required DatabaseOptional TrustedOnly\n"
+    "Include = /etc/pacman.d/mirrorlist\n"
+)
 
 
 def run(*command, capture=False):
@@ -44,6 +56,31 @@ def write_json(path, data):
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as stream:
         json.dump(data, stream, indent=2)
         stream.write("\n")
+
+
+def detect_graphics(devices=Path("/sys/bus/pci/devices")):
+    profiles = set()
+    for device in devices.glob("*"):
+        try:
+            if int((device / "class").read_text(), 16) >> 16 != 0x03:
+                continue
+            vendor = int((device / "vendor").read_text(), 16)
+            profile = DISPLAY_VENDORS.get(vendor, "generic")
+            if vendor == 0x1AF4 and int((device / "device").read_text(), 16) == 0x1050:
+                profile = "virtio"
+        except (OSError, ValueError):
+            continue
+        profiles.add(profile)
+    # Ambiguous and unknown hardware uses the software fallback until overridden.
+    return profiles.pop() if len(profiles) == 1 else "generic"
+
+
+def graphics_packages(profile, multilib):
+    driver = GRAPHICS_DRIVERS[profile]
+    packages = ("vulkan-icd-loader", driver)
+    if multilib:
+        packages += ("lib32-mesa", "lib32-vulkan-icd-loader", f"lib32-{driver}")
+    return packages
 
 
 def get_disks():
@@ -269,18 +306,21 @@ def verify_target(target, disk, username):
         entry.write_text(boot_options(entry.read_text()), encoding="utf-8")
 
 
-def write_repo_config(path, official_conf, repo_path):
-    path.write_text(official_conf.read_text() + (
+def write_repo_config(path, official_conf, repo_path, multilib):
+    content = official_conf.read_text()
+    if multilib:
+        content = f"{content.rstrip()}\n\n{MULTILIB_REPOSITORY}"
+    path.write_text(content + (
         f"\n[{REPO}]\nSigLevel = Required TrustedOnly\nServer = {repo_path.as_uri()}\n"
     ))
     path.chmod(0o644)
 
 
-def check_install_dependencies(work, official_conf):
+def check_install_dependencies(work, official_conf, packages, multilib):
     db = work / "db"
     db.mkdir(mode=0o755)
     config = work / "pacman-preflight.conf"
-    write_repo_config(config, official_conf, LIVE_REPO)
+    write_repo_config(config, official_conf, LIVE_REPO, multilib)
     pacman = ("pacman", "--config", config, "--dbpath", db)
     print("Verificando os mirrors do Arch e as dependências da mídia live…", flush=True)
     # Pacman's download user needs access to the scratch DB but not to private files.
@@ -295,7 +335,7 @@ def check_install_dependencies(work, official_conf):
             ) from exc
         try:
             subprocess.run(
-                [*pacman, "-S", "--print", "--noconfirm", *DISTRO_PACKAGES],
+                [*pacman, "-S", "--print", "--noconfirm", *packages],
                 check=True, text=True, stdout=subprocess.PIPE,
             )
         except subprocess.CalledProcessError as exc:
@@ -310,7 +350,7 @@ def check_install_dependencies(work, official_conf):
         work.chmod(0o700)
 
 
-def install_distribution(target, official_conf):
+def install_distribution(target, official_conf, packages, multilib):
     # Import the public key from the ISO into the new system, alongside its Arch keys.
     run("pacman-key", "--gpgdir", target / "etc/pacman.d/gnupg", "--populate", DISTRO)
     target_cache = target / "var/cache"
@@ -325,9 +365,9 @@ def install_distribution(target, official_conf):
         mounted = True
         run("mount", "-o", "remount,bind,ro", mountpoint)
         visible = Path("/") / staging.relative_to(target)
-        write_repo_config(repo_config, official_conf, visible / "repo")
+        write_repo_config(repo_config, official_conf, visible / "repo", multilib)
         run("arch-chroot", target, "pacman", "--config", visible / repo_config.name,
-            "-Syu", "--needed", "--noconfirm", *DISTRO_PACKAGES)
+            "-Syu", "--needed", "--noconfirm", *packages)
     finally:
         repo_config.unlink(missing_ok=True)
         if mounted:
@@ -335,18 +375,30 @@ def install_distribution(target, official_conf):
         mountpoint.rmdir()
         staging.rmdir()
 
+    configure_target_repositories(target, multilib)
+    run("systemctl", f"--root={target}", "enable", "greetd.service")
+    run("systemctl", f"--root={target}", "set-default", "graphical.target")
+
+
+def configure_target_repositories(target, multilib):
     if not (target / PACMAN_INCLUDE.lstrip("/")).is_file():
         raise ValueError(f"O pacote do repositório não instalou {PACMAN_INCLUDE}.")
     target_conf = target / PACMAN_CONF.relative_to("/")
     include_line = f"Include = {PACMAN_INCLUDE}"
     content = target_conf.read_text()
+    additions = []
+    repo_list = ("arch-chroot", target, "pacman-conf", "--repo-list")
+    if multilib and "multilib" not in run(*repo_list, capture=True).splitlines():
+        additions.append(MULTILIB_REPOSITORY.rstrip())
     if include_line not in content.splitlines():
-        target_conf.write_text(f"{content.rstrip()}\n\n{include_line}\n")
-    repositories = run("arch-chroot", target, "pacman-conf", "--repo-list", capture=True).splitlines()
+        additions.append(include_line)
+    if additions:
+        target_conf.write_text("\n\n".join([content.rstrip(), *additions]) + "\n")
+    repositories = run(*repo_list, capture=True).splitlines()
     if REPO not in repositories:
         raise ValueError(f"O pacman do sistema instalado não reconheceu o repositório {REPO}.")
-    run("systemctl", f"--root={target}", "enable", "greetd.service")
-    run("systemctl", f"--root={target}", "set-default", "graphical.target")
+    if multilib and "multilib" not in repositories:
+        raise ValueError("O pacman do sistema instalado não reconheceu o repositório multilib.")
 
 
 def unmount_target(target):
@@ -359,13 +411,13 @@ def unmount_target(target):
         run("umount", "--recursive", target)
 
 
-def setup(config, disk, username, work):
+def setup(config, disk, username, work, packages, multilib):
     official_conf = SUPPORT / "pacman-official.conf"
     if get_disks().get(disk["name"]) != disk:
         raise ValueError("A identificação do disco selecionado foi alterada.")
     validate_disk(disk)
     wait_for_live_time_sync()
-    check_install_dependencies(work, official_conf)
+    check_install_dependencies(work, official_conf, packages, multilib)
 
     config_path = work / "user_configuration.json"
     creds_path = work / "user_credentials.json"
@@ -398,7 +450,7 @@ def setup(config, disk, username, work):
         run(*arguments, "--creds", creds_path, "--mountpoint", target)
         creds_path.unlink()
         verify_target(target, disk, username)
-        install_distribution(target, official_conf)
+        install_distribution(target, official_conf, packages, multilib)
         verify_target(target, disk, username)
         run("sync")
         installed = True
@@ -441,6 +493,10 @@ def setup(config, disk, username, work):
 def main():
     parser = argparse.ArgumentParser(description=f"Instalador {DISTRO} para disco virtual vazio")
     parser.add_argument("--dry-run", action="store_true", help="Confere o perfil com o Archinstall sem particionar")
+    parser.add_argument("--graphics", choices=("auto", *GRAPHICS_DRIVERS), default="auto",
+                        help="Seleciona o perfil gráfico do destino (padrão: auto)")
+    parser.add_argument("--multilib", action="store_true",
+                        help="Adiciona Mesa e Vulkan de 32 bits e habilita o repositório multilib no destino")
     args = parser.parse_args()
     if os.geteuid() != 0 or not sys.stdin.isatty():
         raise ValueError("Execute via sudo em um terminal interativo da mídia live.")
@@ -464,6 +520,9 @@ def main():
         config = read_json(SUPPORT / "user_configuration.json")
         username = choose_settings(config)
         config["disk_config"] = partition_layout(disk)
+        profile = detect_graphics() if args.graphics == "auto" else args.graphics
+        video_packages = graphics_packages(profile, args.multilib)
+        print(f"Perfil gráfico {profile}. Pacotes gráficos adicionais: {', '.join(video_packages)}.")
         if not args.dry_run:
             confirm_install(disk, config["disk_config"])
         validate_profile(config)
@@ -472,7 +531,7 @@ def main():
             return
         work = Path(tempfile.mkdtemp(prefix=f"{DISTRO}-installer.", dir="/run"))
         try:
-            setup(config, disk, username, work)
+            setup(config, disk, username, work, (*DISTRO_PACKAGES, *video_packages), args.multilib)
         finally:
             # The host log directory may stay bound if unmount fails. Preserve its data in that case.
             if subprocess.run(["mountpoint", "--quiet", "/var/log/archinstall"], check=False).returncode != 0:

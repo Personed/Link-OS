@@ -13,4 +13,6 @@ mkinitcpio-archiso
 parted
 sudo
 usbutils
+vulkan-icd-loader
+vulkan-virtio
 zsh

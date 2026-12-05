@@ -6,7 +6,6 @@ hyprpolkitagent
 uwsm
 libnewt
 mesa
-vulkan-virtio
 xorg-xwayland
 qt6-wayland
 polkit

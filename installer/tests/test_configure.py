@@ -23,6 +23,69 @@ def load_installer():
     return installer
 
 
+class GraphicsSelectionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.installer = load_installer()
+
+    def test_display_profiles_from_pci_fixtures(self):
+        virtio_gpu = ("0x030000", "0x1af4", "0x1050")
+        virtio_network = ("0x020000", "0x1af4", "0x1041")
+        intel = ("0x038000", "0x8086", "0x46a6")
+        amd = ("0x030000", "0x1002", "0x67df")
+        nvidia = ("0x030200", "0x10de", "0x1b80")
+        cases = (
+            ((), "generic"),
+            ((virtio_network, virtio_gpu), "virtio"),
+            ((virtio_network,), "generic"),
+            ((amd,), "amd"),
+            ((intel,), "intel"),
+            ((nvidia,), "nvidia"),
+            ((("0x030000", "0x1234", "0x1111"),), "generic"),
+            ((("0x030000", "0x1af4", "0x1041"),), "generic"),
+            ((("invalid", "0x1002", "0x67df"),), "generic"),
+            ((amd, amd), "amd"),
+            ((intel, nvidia), "generic"),
+        )
+        for devices, expected in cases:
+            with self.subTest(devices=devices), TemporaryDirectory() as directory:
+                root = Path(directory)
+                for slot, (kind, vendor, device) in enumerate(devices):
+                    entry = root / f"0000:00:{slot:02x}.0"
+                    entry.mkdir()
+                    (entry / "class").write_text(kind + "\n")
+                    (entry / "vendor").write_text(vendor + "\n")
+                    (entry / "device").write_text(device + "\n")
+                self.assertEqual(self.installer.detect_graphics(root), expected)
+
+    def test_dry_run_uses_explicit_profile_without_probing_hardware(self):
+        installer = self.installer
+        with TemporaryDirectory() as directory:
+            live = Path(directory)
+            with (
+                patch.object(installer, "Path", return_value=live),
+                patch.object(installer, "LIVE_MARKER"),
+                patch.object(installer, "detect_graphics") as detect,
+                patch.object(installer, "choose_disk", return_value={}),
+                patch.object(installer, "choose_settings"),
+                patch.object(installer, "partition_layout"),
+                patch.object(installer, "read_json", return_value={}),
+                patch.object(installer, "validate_profile"),
+                patch.object(installer, "setup") as setup,
+                patch.object(installer, "run", return_value="archinstall 4.5"),
+                patch.object(installer.os, "geteuid", return_value=0),
+                patch.object(installer.subprocess, "run", return_value=types.SimpleNamespace(returncode=0)),
+                patch.object(sys.stdin, "isatty", return_value=True),
+                patch.object(sys, "argv", ["distro-install", "--dry-run", "--graphics", "amd", "--multilib"]),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                installer.main()
+            detect.assert_not_called()
+            setup.assert_not_called()
+            self.assertIn("Perfil gráfico amd", output.getvalue())
+            self.assertIn("vulkan-radeon, lib32-mesa, lib32-vulkan-icd-loader, lib32-vulkan-radeon", output.getvalue())
+
+
 class DiskSelectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -94,23 +157,62 @@ class InstallDependencyTests(unittest.TestCase):
             contextlib.redirect_stderr(io.StringIO()) as stderr,
         ):
             work = Path(directory)
+            packages = (*installer.DISTRO_PACKAGES, *installer.graphics_packages("amd", True))
             with self.assertRaisesRegex(ValueError, "não resolveram as dependências antes do particionamento"):
-                installer.setup({}, disk, "tester", work)
+                installer.setup({}, disk, "tester", work, packages, True)
 
             config = work / "pacman-preflight.conf"
             db = work / "db"
             pacman = ("pacman", "--config", config, "--dbpath", db)
             self.assertIn("SigLevel = Required TrustedOnly", config.read_text())
+            self.assertIn(installer.MULTILIB_REPOSITORY, config.read_text())
             self.assertIn(f"Server = {installer.LIVE_REPO.as_uri()}", config.read_text())
             run.assert_called_once_with(*pacman, "-Sy")
             resolve.assert_called_once_with(
-                [*pacman, "-S", "--print", "--noconfirm", *installer.DISTRO_PACKAGES],
+                [*pacman, "-S", "--print", "--noconfirm", *packages],
                 check=True, text=True, stdout=subprocess.PIPE,
             )
             self.assertEqual(stderr.getvalue(), detail)
             credentials.assert_not_called()
             self.assertEqual(work.stat().st_mode & 0o777, 0o700)
             self.assertCountEqual(work.iterdir(), [config, db])
+
+    def test_installs_profile_and_persists_only_requested_repositories(self):
+        installer = load_installer()
+        for multilib in (False, True):
+            with self.subTest(multilib=multilib), TemporaryDirectory() as directory:
+                target = Path(directory)
+                (target / "var/cache").mkdir(parents=True)
+                target_conf = target / "etc/pacman.conf"
+                repo_include = target / installer.PACMAN_INCLUDE.lstrip("/")
+                repo_include.parent.mkdir(parents=True)
+                repo_include.write_text(f"[{installer.REPO}]\n")
+                official_conf = ROOT / "installer/pacman-official.conf"
+                target_conf.write_text(official_conf.read_text())
+                packages = (*installer.DISTRO_PACKAGES, *installer.graphics_packages("virtio", multilib))
+
+                def run(*command, capture=False):
+                    if command[:3] == ("arch-chroot", target, "pacman"):
+                        config = target / command[4].relative_to("/")
+                        self.assertEqual(installer.MULTILIB_REPOSITORY in config.read_text(), multilib)
+                        self.assertIn("SigLevel = Required TrustedOnly", config.read_text())
+                        self.assertEqual(command[5:], ("-Syu", "--needed", "--noconfirm", *packages))
+                    if command == ("arch-chroot", target, "pacman-conf", "--repo-list"):
+                        content = target_conf.read_text()
+                        return "\n".join(
+                            repo for repo, line in (("multilib", "[multilib]"),
+                                                   (installer.REPO, f"Include = {installer.PACMAN_INCLUDE}"))
+                            if line in content.splitlines()
+                        )
+
+                with patch.object(installer, "run", side_effect=run) as commands:
+                    installer.install_distribution(target, official_conf, packages, multilib)
+                    self.assertEqual(sum(cmd.args[:3] == ("arch-chroot", target, "pacman")
+                                         for cmd in commands.call_args_list), 1)
+                    installer.configure_target_repositories(target, multilib)
+                self.assertEqual(target_conf.read_text().count("[multilib]"), int(multilib))
+                self.assertEqual(target_conf.read_text().count(f"Include = {installer.PACMAN_INCLUDE}"), 1)
+                self.assertEqual(list((target / "var/cache").iterdir()), [])
 
 
 class TargetCleanupTests(unittest.TestCase):
@@ -173,7 +275,7 @@ class TargetCleanupTests(unittest.TestCase):
                     if stage == "credentials":
                         credentials.side_effect = KeyboardInterrupt
                     with self.assertRaises(KeyboardInterrupt):
-                        installer.setup({}, disk, "tester", work)
+                        installer.setup({}, disk, "tester", work, installer.DISTRO_PACKAGES, False)
 
                 self.assertFalse((work / "user_credentials.json").exists())
                 self.assertFalse(target.exists())
