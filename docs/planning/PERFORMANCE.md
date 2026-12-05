@@ -38,7 +38,7 @@ M8 é uma frente paralela, opcional para a primeira aceitação G1–G8. O traba
 | LOS-050 | Estabelecer baseline físico comparável após autorização do mantenedor | Autorização registrada, manifesto, logs brutos, relatório comparativo e condições de teste. |
 | LOS-051 | Validar e promover otimizações aprovadas em hardware e por regressão | Relatório A/B consolidado, hashes/versões, capturas comparáveis, resultados de regressão e decisão de promoção. |
 
-As dependências operacionais estão em [project/tasks.json](../../project/tasks.json). A primeira tarefa é definir a suíte de benchmarks; não otimizar a partir de números presumidos.
+As dependências operacionais estão em [project/tasks.json](../../project/tasks.json). Use o [protocolo e a suíte da LOS-039](BENCHMARK_PROTOCOL.md) para preparar as medições da baseline instalada da LOS-040.
 
 ## Matriz de medição e metas propostas
 
@@ -77,4 +77,4 @@ Comparar primeiro baseline Link-OS e alterações isoladas; depois Arch+Hyprland
 - https://docs.kernel.org/rust/
 - https://wiki.archlinux.org/title/Vulkan
 
-Nenhum benchmark foi executado por esta atualização de planejamento.
+A baseline de desempenho do sistema instalado será medida na LOS-040. Consulte a [verificação da suíte](BENCHMARK_VALIDATION.md) para conhecer o ambiente e o alcance da amostra da LOS-039.
