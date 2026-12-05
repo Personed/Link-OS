@@ -105,21 +105,22 @@ run_recipe() (
 
 data_package() {
     local suffix=$1 description=$2 dependencies=$3 source=${4:-} backup=${5:-}
+    local release=${6:-$DISTRO_PKGREL}
     local recipe=$stage/$DISTRO_ID-$suffix
     mkdir -p "$recipe/payload"
     if [[ -n $source ]]; then
         copy_payload "$source" "$recipe/payload"
     fi
-    python3 - "$suffix" "$description" "$dependencies" "$backup" \
+    python3 - "$suffix" "$description" "$dependencies" "$backup" "$release" \
         "$ROOT/packages/first-party/data.PKGBUILD.in" > "$recipe/PKGBUILD.in" <<'PY'
 import re
 import shlex
 import sys
 from pathlib import Path
 
-suffix, description, dependencies, backup, file = sys.argv[1:]
+suffix, description, dependencies, backup, release, file = sys.argv[1:]
 source = Path(file).read_text(encoding="utf-8")
-fields = {"SUFFIX": suffix, "DESCRIPTION": description,
+fields = {"SUFFIX": suffix, "DESCRIPTION": description, "RELEASE": release,
           "DEPENDS": shlex.join(dependencies.split()), "BACKUP": shlex.join(backup.split())}
 sys.stdout.write(re.sub(r"@PACKAGE_([A-Z]+)@", lambda match: fields[match[1]], source))
 PY
@@ -212,7 +213,8 @@ install -m 644 "$ROOT/installer/configure.py.in" "$installer_lib/"
 install -m 644 "$ROOT/installer/pacman-official.conf" "$installer_lib/"
 install -m 644 "$ROOT/installer/user_configuration.json.in" "$installer_lib/"
 data_package installer 'Instalação na mídia live' \
-    "archinstall=$ARCHINSTALL_VERSION arch-install-scripts python pacman util-linux gnupg" "$input/installer"
+    "archinstall=$ARCHINSTALL_VERSION arch-install-scripts python pacman util-linux gnupg" \
+    "$input/installer" '' "$DISTRO_INSTALLER_PKGREL"
 
 python3 "$ROOT/scripts/lib/source-info.py" "$output/srcinfo" > "$output/source-info.json"
 # Keep the previous output until all recipes have succeeded.

@@ -1,6 +1,6 @@
 pkgname=@DISTRO_ID@-@PACKAGE_SUFFIX@
 pkgver=@DISTRO_VERSION@
-pkgrel=@DISTRO_PKGREL@
+pkgrel=@PACKAGE_RELEASE@
 pkgdesc='@PACKAGE_DESCRIPTION@'
 arch=('any')
 depends=(@PACKAGE_DEPENDS@)

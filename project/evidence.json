@@ -134,6 +134,20 @@
       "summary": "A ISO candidata iniciou por UEFI em QEMU TCG com 4, 8 e 16 GiB. O terminal Alacritty funcionou no Hyprland, a rede virtual respondeu a DNS, NTP e HTTP e o Archive respondeu HTTPS 200 por meio do proxy em 16 GiB. O instalador verificou a assinatura do banco e foi cancelado na seleção do disco. As três sessões voltaram ao tuigreet, desligaram por ACPI e preservaram os hashes dos discos vazios. O relatório docs/planning/LIVE_BOOT_VALIDATION.md registra a espera por NTP, os limites de rede, as capturas e os logs.",
       "artifactSha256": "35c3eed85daaa4326d2c4acc295fd2e039bb2b39b6d16e05804cfcc945e41e47"
     },
+    "LOS-011": {
+      "status": "pending",
+      "commit": "5ed5844a34958e0255043b486e73029e88669896",
+      "environment": "vm",
+      "validatedAt": "2026-12-04T21:27:39-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/11",
+        "https://github.com/Personed/Link-OS/pull/51",
+        "https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145433912410",
+        "https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145436476558"
+      ],
+      "summary": "A alfa assinada com distro-installer 0.1.0-3 iniciou por UEFI. O Archinstall 4.5 aceitou o perfil. Em QEMU, o cancelamento e o HTTP 503 nos bancos preservaram o disco vazio. O HTTP 503 nos pacotes interrompeu o pacstrap e deixou diagnóstico privado sem credenciais. A instalação confirmada retornou 0 e liberou as montagens. A inspeção em leitura conferiu GPT, ESP, Btrfs com Zstd, usuário administrativo, locale, rede, kernel e arquivos de boot. O aceite permanece pendente para a candidata registrada. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
+      "artifactSha256": "5aba53c0b9cf2f3df4f894b83d2ec2f8ad191ee0ca1a609ae8638fb08be1ef31"
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",

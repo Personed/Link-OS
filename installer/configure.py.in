@@ -29,6 +29,7 @@ PACMAN_INCLUDE = f"/etc/pacman.d/{DISTRO}-repo.conf"
 MIB = 1024 * 1024
 MIN_DISK_BYTES = 24 * 1024 * MIB
 COMPRESSION = "compress=zstd:1"
+DISTRO_PACKAGES = (f"{DISTRO}-base", f"{DISTRO}-desktop")
 
 
 def run(*command, capture=False):
@@ -74,14 +75,19 @@ def input_default(label, default):
 
 
 def choose_disk():
-    disks = get_disks()
+    disks = {}
+    for name, disk in get_disks().items():
+        try:
+            validate_disk(disk)
+        except ValueError:
+            continue
+        disks[name] = disk
+        print(f"{name}  {disk['size'] / 1024**3:.1f} GiB  {disk['model'] or ''}".rstrip())
     if not disks:
-        raise ValueError("Nenhum disco inteiro detectado.")
-    for name, disk in disks.items():
-        print(f"{name}  {disk['size'] / 1024**3:.1f} GiB  {disk['model'] or ''}  {disk['serial'] or ''}")
+        raise ValueError("Nenhum disco virtual vazio e gravável com pelo menos 24 GiB. Confira o disco da VM.")
     path = input("Caminho completo do disco virtual vazio: ").strip()
     if path not in disks:
-        raise ValueError(f"Selecione um disco inteiro listado: {path}")
+        raise ValueError("Selecione um dos discos listados pelo instalador.")
     disk = disks[path]
     validate_disk(disk)
     return disk
@@ -146,6 +152,20 @@ def partition_layout(disk):
     }
 
 
+def confirm_install(disk, layout):
+    print(f"Disco selecionado {disk['name']} ({disk['size'] / 1024**3:.1f} GiB), tabela GPT:")
+    for partition in layout["device_modifications"][0]["partitions"]:
+        mounts = [partition["mountpoint"]] if partition["mountpoint"] else [
+            f"{subvolume['name']} em {subvolume['mountpoint']}" for subvolume in partition["btrfs"]
+        ]
+        size = partition["size"]
+        details = ", ".join(mounts + partition["mount_options"])
+        print(f"  {partition['fs_type'].upper()} {size['value']} {size['unit']}: {details}")
+    confirmation = f"APAGAR {disk['name']}"
+    if input(f"A operação formata o disco virtual selecionado. Digite {confirmation}: ") != confirmation:
+        raise ValueError("Instalação cancelada.")
+
+
 def credentials(username):
     from archinstall.lib.crypt import crypt_yescrypt
 
@@ -167,11 +187,27 @@ def wait_for_live_time_sync():
     raise ValueError("O relógio da VM não sincronizou. Verifique a rede e `timedatectl status`.")
 
 
-def check_translated_layout(config, actual):
-    wanted = config["disk_config"]
-    got = actual.get("disk_config", {})
-    if wanted != got:
-        raise ValueError("O Archinstall normalizou a configuração de disco de forma inesperada.")
+def validate_profile(config):
+    from archinstall.lib.args import ArchConfig, Arguments
+    from archinstall.lib.bootloader.utils import validate_bootloader_layout
+
+    parsed = ArchConfig.from_config(config, Arguments(offline=True))
+    if parsed.disk_config is None or parsed.bootloader_config is None:
+        raise ValueError("O Archinstall não carregou o layout de disco ou o bootloader.")
+    failure = validate_bootloader_layout(parsed.bootloader_config, parsed.disk_config)
+    if failure is not None:
+        raise ValueError(f"Archinstall recusou o bootloader: {failure.description}")
+
+    normalized = parsed.safe_config()
+    for key, wanted in config.items():
+        if key == "version":  # The executable version was checked before reading the profile.
+            continue
+        actual = normalized.get(key)
+        if key in ("locale_config", "swap") and isinstance(actual, dict):
+            # These sections add defaults for settings the profile leaves unspecified.
+            actual = {setting: actual.get(setting) for setting in wanted}
+        if actual != wanted:
+            raise ValueError(f"O Archinstall normalizou {key} de forma inesperada.")
 
 
 def boot_options(text):
@@ -233,6 +269,47 @@ def verify_target(target, disk, username):
         entry.write_text(boot_options(entry.read_text()), encoding="utf-8")
 
 
+def write_repo_config(path, official_conf, repo_path):
+    path.write_text(official_conf.read_text() + (
+        f"\n[{REPO}]\nSigLevel = Required TrustedOnly\nServer = {repo_path.as_uri()}\n"
+    ))
+    path.chmod(0o644)
+
+
+def check_install_dependencies(work, official_conf):
+    db = work / "db"
+    db.mkdir(mode=0o755)
+    config = work / "pacman-preflight.conf"
+    write_repo_config(config, official_conf, LIVE_REPO)
+    pacman = ("pacman", "--config", config, "--dbpath", db)
+    print("Verificando os mirrors do Arch e as dependências da mídia live…", flush=True)
+    # Pacman's download user needs access to the scratch DB but not to private files.
+    work.chmod(0o711)
+    try:
+        try:
+            run(*pacman, "-Sy")
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(
+                "Falha ao sincronizar os bancos de pacotes antes do particionamento. "
+                "Confira a rede, os mirrors do Arch e as assinaturas informadas pelo pacman."
+            ) from exc
+        try:
+            subprocess.run(
+                [*pacman, "-S", "--print", "--noconfirm", *DISTRO_PACKAGES],
+                check=True, text=True, stdout=subprocess.PIPE,
+            )
+        except subprocess.CalledProcessError as exc:
+            if exc.stdout:
+                print(exc.stdout, end="", file=sys.stderr)
+            raise ValueError(
+                "Os mirrors do Arch e o repositório da ISO não resolveram as dependências antes do "
+                "particionamento. Confira a dependência informada pelo pacman e use mirrors "
+                "compatíveis ou uma ISO mais recente."
+            ) from exc
+    finally:
+        work.chmod(0o700)
+
+
 def install_distribution(target, official_conf):
     # Import the public key from the ISO into the new system, alongside its Arch keys.
     run("pacman-key", "--gpgdir", target / "etc/pacman.d/gnupg", "--populate", DISTRO)
@@ -248,12 +325,9 @@ def install_distribution(target, official_conf):
         mounted = True
         run("mount", "-o", "remount,bind,ro", mountpoint)
         visible = Path("/") / staging.relative_to(target)
-        repo_config.write_text(official_conf.read_text() + (
-            f"\n[{REPO}]\nSigLevel = Required TrustedOnly\nServer = file://{visible / 'repo'}\n"
-        ))
-        repo_config.chmod(0o644)
+        write_repo_config(repo_config, official_conf, visible / "repo")
         run("arch-chroot", target, "pacman", "--config", visible / repo_config.name,
-            "-Syu", "--needed", "--noconfirm", f"{DISTRO}-base", f"{DISTRO}-desktop")
+            "-Syu", "--needed", "--noconfirm", *DISTRO_PACKAGES)
     finally:
         repo_config.unlink(missing_ok=True)
         if mounted:
@@ -275,47 +349,46 @@ def install_distribution(target, official_conf):
     run("systemctl", f"--root={target}", "set-default", "graphical.target")
 
 
-def setup(config, disk, username, dry_run, work):
+def unmount_target(target):
+    keyring = target / "etc/pacman.d/gnupg"
+    try:
+        if keyring.is_dir():
+            # Pacstrap can start a GnuPG agent for this keyring before installing any packages.
+            run("gpgconf", "--homedir", keyring, "--kill", "all")
+    finally:
+        run("umount", "--recursive", target)
+
+
+def setup(config, disk, username, work):
     official_conf = SUPPORT / "pacman-official.conf"
+    if get_disks().get(disk["name"]) != disk:
+        raise ValueError("A identificação do disco selecionado foi alterada.")
+    validate_disk(disk)
+    wait_for_live_time_sync()
+    check_install_dependencies(work, official_conf)
+
     config_path = work / "user_configuration.json"
     creds_path = work / "user_credentials.json"
     write_json(config_path, config)
     # Redirect Archinstall's saved configuration into this invocation's private workspace.
     logs = work / "logs"
-    logs.mkdir()
+    logs.mkdir(mode=0o700)
+    staged_log = logs / "install.log"
+    # Archinstall appends to this file and preserves its permissions when copying it to the target.
+    staged_log.touch(mode=0o600)
     logdir = Path("/var/log/archinstall")
     logdir.mkdir(exist_ok=True)
     run("mount", "--bind", logs, logdir)
     target = Path(f"/mnt/{DISTRO}-install")
     target_created = False
     pacman_bound = False
-    succeeded = False
+    installed = False
     try:
         arguments = ["archinstall", "--config", config_path, "--silent", "--skip-version-check", "--skip-wifi-check"]
-        run(*arguments, "--dry-run", "--offline")
-        check_translated_layout(config, read_json(logs / config_path.name))
-        if dry_run:
-            print("O Archinstall aceitou a configuração de disco. Nenhum disco foi modificado.")
-            succeeded = True
-            return
-
-        if get_disks().get(disk["name"]) != disk:
-            raise ValueError("A identificação do disco selecionado foi alterada.")
-        validate_disk(disk)
-        wait_for_live_time_sync()
         target.mkdir()
         target_created = True
         run("mount", "--bind", official_conf, PACMAN_CONF)
         pacman_bound = True
-        # Check the actual mirrors before the first disk write, using a separate sync database.
-        db = work / "db"
-        db.mkdir(mode=0o755)
-        # Allow pacman's dedicated download user to traverse to the disposable database.
-        work.chmod(0o711)
-        try:
-            run("pacman", "--dbpath", db, "-Sy")
-        finally:
-            work.chmod(0o700)
         write_json(creds_path, credentials(username))
         if get_disks().get(disk["name"]) != disk:
             raise ValueError("A identificação do disco selecionado foi alterada.")
@@ -326,29 +399,29 @@ def setup(config, disk, username, dry_run, work):
         install_distribution(target, official_conf)
         verify_target(target, disk, username)
         run("sync")
-        succeeded = True
+        installed = True
     finally:
         creds_path.unlink(missing_ok=True)
-        if (logs / "install.log").is_file():
-            # Restore the actual live log directory before preserving diagnostics on error.
-            log_text = (logs / "install.log").read_text(errors="replace")
-        else:
-            log_text = None
+        cleanup_succeeded = False
         try:
-            if target_created:
-                if subprocess.run(["mountpoint", "--quiet", target], check=False).returncode == 0:
-                    run("umount", "--recursive", target)
-                target.rmdir()
-        finally:
             try:
+                if target_created:
+                    if subprocess.run(["mountpoint", "--quiet", target], check=False).returncode == 0:
+                        unmount_target(target)
+                    target.rmdir()
+            finally:
                 if pacman_bound:
                     run("umount", PACMAN_CONF)
-            finally:
-                run("umount", logdir)
-                if not succeeded and log_text is not None:
-                    log_path = logdir / "install.log"
-                    log_path.write_text(log_text)
-                    print(f"Log do Archinstall em {log_path}", file=sys.stderr)
+            cleanup_succeeded = True
+        finally:
+            run("umount", logdir)
+            if not (installed and cleanup_succeeded) and staged_log.stat().st_size:
+                with tempfile.NamedTemporaryFile(
+                    dir=logdir, prefix="install-", suffix=".log", delete=False,
+                ) as saved:
+                    with staged_log.open("rb") as source:
+                        shutil.copyfileobj(source, saved)
+                print(f"Log do Archinstall em {saved.name}", file=sys.stderr)
     print("Instalação concluída. Ejete a ISO e reinicie a VM pelo disco instalado.")
 
 
@@ -379,12 +452,14 @@ def main():
         username = choose_settings(config)
         config["disk_config"] = partition_layout(disk)
         if not args.dry_run:
-            confirmation = f"APAGAR {disk['name']}"
-            if input(f"A operação formata o disco virtual selecionado. Digite {confirmation}: ") != confirmation:
-                raise ValueError("Instalação cancelada.")
+            confirm_install(disk, config["disk_config"])
+        validate_profile(config)
+        if args.dry_run:
+            print("O Archinstall aceitou o perfil e o bootloader. Nenhuma instalação foi iniciada.")
+            return
         work = Path(tempfile.mkdtemp(prefix=f"{DISTRO}-installer.", dir="/run"))
         try:
-            setup(config, disk, username, args.dry_run, work)
+            setup(config, disk, username, work)
         finally:
             # The host log directory may stay bound if unmount fails. Preserve its data in that case.
             if subprocess.run(["mountpoint", "--quiet", "/var/log/archinstall"], check=False).returncode != 0:
