@@ -27,7 +27,9 @@ A candidata da LOS-009 iniciou por UEFI em QEMU com OVMF e TCG. O ensaio live ve
 
 A LOS-011 confirmou o boot UEFI padrão e a instalação em disco descartável com a alfa assinada que inclui `distro-installer 0.1.0-3`. O relatório identifica o digest da imagem, o cancelamento, a liberação das montagens e os ensaios com falhas controladas nos bancos e no `pacstrap`. [LOS-011](planning/INSTALLER_VALIDATION.md)
 
-A instalação na candidata registrada, o primeiro boot persistente e a atualização continuam pendentes. Use a candidata e siga o procedimento de instalação em VM com acesso aos mirrors do Arch. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado. [Guia de instalação](INSTALL.md)
+A alfa assinada iniciou pelo disco virtual sem a ISO. A LOS-012 conferiu o login manual, a rede, a sessão Hyprland com Caelestia e o isolamento da mídia live. [Relatório do primeiro boot](planning/FIRST_BOOT_VALIDATION.md)
+
+A instalação e o primeiro boot na candidata registrada continuam pendentes. A atualização do sistema instalado em VM também aguarda ensaio. Use a candidata e siga o procedimento de instalação em VM com acesso aos mirrors do Arch. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado. [Guia de instalação](INSTALL.md)
 
 ## Nível 3 · Hardware
 

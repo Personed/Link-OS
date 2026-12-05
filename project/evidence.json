@@ -148,6 +148,19 @@
       "summary": "A alfa assinada com distro-installer 0.1.0-3 iniciou por UEFI. O Archinstall 4.5 aceitou o perfil. Em QEMU, o cancelamento e o HTTP 503 nos bancos preservaram o disco vazio. O HTTP 503 nos pacotes interrompeu o pacstrap e deixou diagnóstico privado sem credenciais. A instalação confirmada retornou 0 e liberou as montagens. A inspeção em leitura conferiu GPT, ESP, Btrfs com Zstd, usuário administrativo, locale, rede, kernel e arquivos de boot. O aceite permanece pendente para a candidata registrada. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
       "artifactSha256": "5aba53c0b9cf2f3df4f894b83d2ec2f8ad191ee0ca1a609ae8638fb08be1ef31"
     },
+    "LOS-012": {
+      "status": "pending",
+      "commit": "5ed5844a34958e0255043b486e73029e88669896",
+      "environment": "vm",
+      "validatedAt": "2026-12-04T22:11:29-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/12",
+        "https://github.com/Personed/Link-OS/blob/9632934491c035f22a0865c96b840382305c006d/docs/planning/INSTALLER_VALIDATION.md",
+        "https://github.com/Personed/Link-OS/actions/runs/47443767187"
+      ],
+      "summary": "O disco da alfa assinada iniciou por UEFI sem a ISO. O ensaio verificou systemd-boot, linux-zen, initramfs, rede VirtIO, identidade distinta da mídia live e os defaults empacotados. Em QEMU com VirGL e llvmpipe, a conta instalada entrou manualmente pelo greetd e iniciou Hyprland e Caelestia em Wayland. A mídia live e suas permissões temporárias estavam ausentes. A primeira tentativa sem VirGL falhou ao iniciar o compositor. A candidata registrada ainda aguarda validação. Detalhes em docs/planning/FIRST_BOOT_VALIDATION.md.",
+      "artifactSha256": "5aba53c0b9cf2f3df4f894b83d2ec2f8ad191ee0ca1a609ae8638fb08be1ef31"
+    },
     "LOS-036": {
       "status": "passed",
       "commit": "0c482b111fc793eaff53208d199e1115b90a763e",
