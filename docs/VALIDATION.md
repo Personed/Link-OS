@@ -27,6 +27,8 @@ A candidata da LOS-009 iniciou por UEFI em QEMU com OVMF e TCG. O ensaio live ve
 
 A LOS-011 confirmou o boot UEFI padrão e a instalação em disco descartável com a alfa assinada que inclui `distro-installer 0.1.0-3`. O relatório identifica o digest da imagem, o cancelamento, a liberação das montagens e os ensaios com falhas controladas nos bancos e no `pacstrap`. [LOS-011](planning/INSTALLER_VALIDATION.md)
 
+A ISO de desenvolvimento `2d3738c3…` contém `distro-installer 0.1.0-5` e completou a instalação em outro ensaio UEFI em VM. O relatório registra o perfil VirtIO, as falhas controladas, o log privado e a inspeção em leitura. O aceite da candidata registrada continua pendente. [Revalidação da LOS-011](planning/INSTALLER_REVALIDATION.md)
+
 A alfa assinada iniciou pelo disco virtual sem a ISO. A LOS-012 conferiu o login manual, a rede, a sessão Hyprland com Caelestia e o isolamento da mídia live. [Relatório do primeiro boot](planning/FIRST_BOOT_VALIDATION.md)
 
 A LOS-013 exercitou disco abaixo do mínimo, perda de rede, interrupções e repetição em disco vazio. O disco de controle manteve o mesmo SHA-256 e a correção da orientação após uma instalação parcial foi exercitada com o wrapper local sobre a alfa. [Relatório de falhas de instalação](planning/INSTALLER_FAILURE_VALIDATION.md)

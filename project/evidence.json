@@ -136,17 +136,16 @@
     },
     "LOS-011": {
       "status": "pending",
-      "commit": "5ed5844a34958e0255043b486e73029e88669896",
+      "commit": "a3cad42aafc31cdbce3809ccd019e465d79eed93",
       "environment": "vm",
-      "validatedAt": "2026-12-04T21:27:39-03:00",
+      "validatedAt": "2026-12-05T01:22:12-03:00",
       "links": [
         "https://github.com/Personed/Link-OS/issues/11",
-        "https://github.com/Personed/Link-OS/pull/51",
-        "https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145433912410",
-        "https://github.com/Personed/Link-OS/actions/runs/47443767187/job/145436476558"
+        "https://github.com/Personed/Link-OS/pull/71",
+        "https://archive.archlinux.org/repos/2026/12/03/"
       ],
-      "summary": "A alfa assinada com distro-installer 0.1.0-3 iniciou por UEFI. O Archinstall 4.5 aceitou o perfil. Em QEMU, o cancelamento e o HTTP 503 nos bancos preservaram o disco vazio. O HTTP 503 nos pacotes interrompeu o pacstrap e deixou diagnóstico privado sem credenciais. A instalação confirmada retornou 0 e liberou as montagens. A inspeção em leitura conferiu GPT, ESP, Btrfs com Zstd, usuário administrativo, locale, rede, kernel e arquivos de boot. O aceite permanece pendente para a candidata registrada. Detalhes em docs/planning/INSTALLER_VALIDATION.md.",
-      "artifactSha256": "5aba53c0b9cf2f3df4f894b83d2ec2f8ad191ee0ca1a609ae8638fb08be1ef31"
+      "summary": "A ISO de desenvolvimento com distro-installer 0.1.0-5 iniciou por UEFI em QEMU e o Archinstall 4.5 aceitou o perfil. O cancelamento e o HTTP 503 nos bancos deixaram os três discos sem escritas. O HTTP 503 nos pacotes produziu diagnóstico privado no disco de falha. A instalação confirmada retornou 0 e a inspeção em leitura confirmou GPT, ESP, Btrfs com Zstd, administrador, locale, NetworkManager, kernel e bootloader. O aceite permanece pendente para a candidata registrada. Detalhes em docs/planning/INSTALLER_REVALIDATION.md.",
+      "artifactSha256": "2d3738c331308289b307d9cb06d1d4101eb6f2126a1d8460bc547ed8f1ff4928"
     },
     "LOS-012": {
       "status": "pending",
