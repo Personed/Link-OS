@@ -29,6 +29,8 @@ A LOS-011 confirmou o boot UEFI padrão e a instalação em disco descartável c
 
 A alfa assinada iniciou pelo disco virtual sem a ISO. A LOS-012 conferiu o login manual, a rede, a sessão Hyprland com Caelestia e o isolamento da mídia live. [Relatório do primeiro boot](planning/FIRST_BOOT_VALIDATION.md)
 
+A LOS-013 exercitou disco abaixo do mínimo, perda de rede, interrupções e repetição em disco vazio. O disco de controle manteve o mesmo SHA-256 e a correção da orientação após uma instalação parcial foi exercitada com o wrapper local sobre a alfa. [Relatório de falhas de instalação](planning/INSTALLER_FAILURE_VALIDATION.md)
+
 A instalação e o primeiro boot na candidata registrada continuam pendentes. A atualização do sistema instalado em VM também aguarda ensaio. Use a candidata e siga o procedimento de instalação em VM com acesso aos mirrors do Arch. Registre as saídas do diagnóstico, do `zramctl`, do `swapon`, dos testes de rede, de áudio e aplicativos e da atualização do pacote próprio no sistema instalado. [Guia de instalação](INSTALL.md)
 
 ## Nível 3 · Hardware
