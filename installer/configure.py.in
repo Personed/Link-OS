@@ -382,6 +382,7 @@ def setup(config, disk, username, work):
     target = Path(f"/mnt/{DISTRO}-install")
     target_created = False
     pacman_bound = False
+    installation_started = False
     installed = False
     try:
         arguments = ["archinstall", "--config", config_path, "--silent", "--skip-version-check", "--skip-wifi-check"]
@@ -393,6 +394,7 @@ def setup(config, disk, username, work):
         if get_disks().get(disk["name"]) != disk:
             raise ValueError("A identificação do disco selecionado foi alterada.")
         validate_disk(disk)
+        installation_started = True
         run(*arguments, "--creds", creds_path, "--mountpoint", target)
         creds_path.unlink()
         verify_target(target, disk, username)
@@ -414,7 +416,18 @@ def setup(config, disk, username, work):
                     run("umount", PACMAN_CONF)
             cleanup_succeeded = True
         finally:
-            run("umount", logdir)
+            try:
+                run("umount", logdir)
+            except (OSError, subprocess.CalledProcessError, KeyboardInterrupt):
+                cleanup_succeeded = False
+                raise
+            finally:
+                if installation_started and not (installed and cleanup_succeeded):
+                    print(
+                        f"O disco virtual {disk['name']} pode conter uma instalação parcial. "
+                        "Desligue a VM, desconecte esse disco e use um novo disco virtual vazio antes de repetir.",
+                        file=sys.stderr,
+                    )
             if not (installed and cleanup_succeeded) and staged_log.stat().st_size:
                 with tempfile.NamedTemporaryFile(
                     dir=logdir, prefix="install-", suffix=".log", delete=False,
@@ -470,5 +483,5 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, OSError, EOFError, subprocess.CalledProcessError, KeyboardInterrupt) as exc:
-        print(f"Instalador {DISTRO}: {exc or 'interrompido'}", file=sys.stderr)
+        print(f"Instalador {DISTRO}: {str(exc) or 'interrompido'}", file=sys.stderr)
         sys.exit(1)

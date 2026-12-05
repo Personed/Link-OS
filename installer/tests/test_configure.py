@@ -135,6 +135,62 @@ class TargetCleanupTests(unittest.TestCase):
                     call("umount", "--recursive", target),
                 ])
 
+    def test_reports_partial_disk_only_after_archinstall_handoff(self):
+        installer = self.installer
+        disk = {"name": "/dev/vda"}
+        for stage in ("credentials", "archinstall"):
+            with self.subTest(stage=stage), TemporaryDirectory() as directory:
+                root = Path(directory)
+                work = root / "work"
+                logdir = root / "archinstall"
+                target = root / "target"
+                work.mkdir()
+                remap = {"/var/log/archinstall": logdir, "/mnt/distro-install": target}
+                stdout = io.StringIO()
+                stderr = io.StringIO()
+
+                def interrupt_archinstall(*args, **kwargs):
+                    if args[0] == "archinstall":
+                        (work / "logs/install.log").write_text("pacstrap interrompido\n")
+                        raise KeyboardInterrupt
+
+                with (
+                    patch.object(installer, "Path", side_effect=lambda value: remap.get(value, Path(value))),
+                    patch.object(installer, "get_disks", return_value={disk["name"]: disk}),
+                    patch.object(installer, "validate_disk"),
+                    patch.object(installer, "wait_for_live_time_sync"),
+                    patch.object(installer, "check_install_dependencies"),
+                    patch.object(installer, "credentials", return_value={}) as credentials,
+                    patch.object(installer, "run", side_effect=interrupt_archinstall) as run,
+                    patch.object(
+                        installer.subprocess, "run",
+                        return_value=types.SimpleNamespace(returncode=0 if stage == "archinstall" else 1),
+                    ),
+                    patch.object(installer, "unmount_target") as unmount,
+                    contextlib.redirect_stdout(stdout),
+                    contextlib.redirect_stderr(stderr),
+                ):
+                    if stage == "credentials":
+                        credentials.side_effect = KeyboardInterrupt
+                    with self.assertRaises(KeyboardInterrupt):
+                        installer.setup({}, disk, "tester", work)
+
+                self.assertFalse((work / "user_credentials.json").exists())
+                self.assertFalse(target.exists())
+                self.assertIn(call("umount", logdir), run.call_args_list)
+                self.assertNotIn("Instalação concluída", stdout.getvalue())
+                logs = list(logdir.glob("install-*.log"))
+                if stage == "archinstall":
+                    unmount.assert_called_once_with(target)
+                    self.assertIn("O disco virtual /dev/vda pode conter uma instalação parcial.", stderr.getvalue())
+                    self.assertIn("novo disco virtual vazio", stderr.getvalue())
+                    self.assertEqual(len(logs), 1)
+                    self.assertEqual(logs[0].stat().st_mode & 0o777, 0o600)
+                else:
+                    unmount.assert_not_called()
+                    self.assertEqual(stderr.getvalue(), "")
+                    self.assertEqual(logs, [])
+
 
 @unittest.skipUnless(importlib.util.find_spec("archinstall"), "Requires the Archinstall package")
 class ArchinstallProfileTests(unittest.TestCase):
