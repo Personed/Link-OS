@@ -185,6 +185,16 @@
         "https://github.com/Personed/Unify/blob/661f3eb252d4fff7c2e3d732d9470da0ca3768c3/docs/BLOCKERS.md"
       ],
       "summary": "Auditoria em docs/planning/UNIFY.md conferiu a receita fixada e o SHA-256 do tarball, dependências, contrato JSON, capacidades e licença pendente. O build e os 38 testes upstream passaram. A CLI consultou dpkg em Debian e 171 registros Pacman em Arch descartável, sem alterar o banco de pacotes. A evidência cobre a auditoria da CLI."
+    },
+    "LOS-039": {
+      "status": "passed",
+      "commit": "c804940feaf60e06337cda71d27bd9d22c085d5a",
+      "environment": "vm",
+      "validatedAt": "2026-12-04T23:13:47-03:00",
+      "links": [
+        "https://github.com/Personed/Link-OS/issues/53"
+      ],
+      "summary": "Protocolo versionado e CLI sob demanda. Em VM Arch Cloud, cinco janelas produziram 25 amostras de CPU, RAM e PSI, com leituras válidas de PSS e ausência representada como null. Os resumos de latência e frametimes passaram com entradas de referência. O relatório docs/planning/BENCHMARK_VALIDATION.md reúne os comandos, os hashes e o alcance da verificação."
     }
   },
   "gateEvidence": {}
