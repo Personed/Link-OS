@@ -12,7 +12,7 @@ Não reescrever o Linux em Rust. Rust é prioritário para componentes próprios
 
 - Arch x86_64, linux-zen em project.conf; Hyprland com blur (uma passagem) e animações habilitadas, Caelestia/Quickshell, UWSM e greetd.
 - ZRAM Zstd, tamanho lógico min(ram/2,8192), prioridade 100, swappiness 100, zswap desabilitado; Btrfs com compress=zstd:1 previsto pelo instalador.
-- Manifesto inclui Mesa e vulkan-virtio; revisar seleção explícita de RADV e bibliotecas 32-bit para AMD quando necessárias, sem assumir que pacotes ausentes da lista não sejam dependências transitivas.
+- Mesa integra o metapacote de desktop. O instalador seleciona o driver Vulkan para o destino e oferece `multilib` sob demanda. A mídia live inclui o perfil VirtIO. [Perfis gráficos](../INSTALL.md#selecionar-o-perfil-gráfico)
 - LOS-010 registra boot live UEFI e sessão em QEMU/TCG com 4, 8 e 16 GiB; não comprova latência, FPS, consumo em repouso ou desempenho no hardware físico. Instalação e primeiro boot persistente ainda têm tarefas próprias.
 - Hardware de referência futuro: Ryzen 5 4600G, 16 GB de RAM, RX 580 8 GB. Nenhum teste ou alteração no PC principal autorizado nesta etapa.
 

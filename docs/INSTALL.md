@@ -38,6 +38,32 @@ O arquivo `system.qcow2` é o único disco gravável da VM. O OVMF escreve vari�
 
 O wrapper usa a versão do Archinstall fixada em `project.conf`. Seu perfil configura GPT, uma ESP FAT32 de 1 GiB em `/boot`, systemd-boot e `linux-zen`, além de Btrfs para o restante do disco. O subvolume `@` serve `/` e `@home` serve `/home`, ambos com `compress=zstd:1`. O instalador configura o NetworkManager e a conta com acesso administrativo via `sudo`. O zram vem do pacote da distro e as entradas do kernel desabilitam zswap com `zswap.enabled=0`.
 
+### Selecionar o perfil gráfico
+
+A mídia live inclui o driver Vulkan VirtIO. Para o disco instalado, `--graphics auto` analisa os controladores PCI de vídeo uma vez e mostra o perfil escolhido e os pacotes antes da confirmação de escrita. Se nenhum controlador for identificado ou se os controladores apontarem para perfis diferentes, o instalador escolhe `generic`. Use `--graphics` para selecionar explicitamente um perfil, inclusive no `--dry-run`.
+
+| Perfil | Driver Vulkan | Uso previsto |
+| --- | --- | --- |
+| `virtio` | `vulkan-virtio` | GPU VirtIO da VM |
+| `amd` | `vulkan-radeon` | Radeon com AMDGPU e Mesa RADV, incluindo o perfil planejado da RX 580 |
+| `intel` | `vulkan-intel` | GPU Intel com driver Mesa compatível |
+| `nvidia` | `vulkan-nouveau` | GPU NVIDIA com driver Nouveau e Vulkan NVK compatíveis |
+| `generic` | `vulkan-swrast` | Vulkan por software para seleção incerta ou recuperação |
+
+Todos os perfis usam Mesa e o carregador Vulkan. `--multilib` adiciona `lib32-mesa`, `lib32-vulkan-icd-loader` e o driver Vulkan de 32 bits correspondente. O instalador verifica as dependências de `multilib` antes do particionamento e mantém o repositório ativo no sistema instalado para atualizações. O `--dry-run` mostra a seleção e valida o perfil do Archinstall sem consultar os bancos.
+
+```sh
+sudo distro-install --dry-run --graphics amd --multilib
+```
+
+O pacote `linux-firmware` da base já traz as dependências de firmware dos fornecedores. O Archinstall trata microcode conforme o fabricante da CPU fora de VM. A seleção de vídeo do instalador usa o controlador gráfico PCI. A compatibilidade e a aceleração dos perfis físicos serão verificadas nos ensaios de hardware. [LOS-029](https://github.com/Personed/Link-OS/issues/29)
+
+Nas VMs que receberam `vulkan-virtio` como dependência da versão antiga de `distro-desktop`, preserve o driver antes de limpar pacotes órfãos com `sudo pacman -D --asexplicit vulkan-virtio`. O instalador atual já pede o driver pelo nome e o pacman o registra como instalação explícita.
+
+Se a sessão gráfica não abrir numa VM que ainda inicializa, entre em um console e use `sudo pacman -Syu vulkan-icd-loader vulkan-virtio` para restaurar os pacotes do perfil VirtIO. Para diagnosticar um aplicativo Vulkan de 64 bits por software, instale `vulkan-swrast` na transação de atualização completa e aponte `VK_DRIVER_FILES` para `/usr/share/vulkan/icd.d/lvp_icd.json` no processo em teste. Quando houver clientes de 32 bits, use também os pacotes correspondentes de `multilib`. Em uma instalação interrompida após particionar, siga a orientação do instalador e use um disco virtual vazio ao tentar de novo. [Relatório dos perfis gráficos](planning/GRAPHICS_PROFILE_VALIDATION.md)
+
+### Repositórios e falhas de instalação
+
 A primeira transação usa os mirrors do Arch. A segunda importa a chave pública da distro da mídia live na base de confiança do destino e instala os pacotes a partir do repositório assinado contido na ISO. O pacman instalado lê o endpoint do pacote `distro-repo`. A configuração de login, o usuário e a ferramenta de instalação da mídia live ficam restritos à ISO. Em caso de falha, consulte a mensagem do instalador e, quando indicado, o arquivo de diagnóstico com acesso de root em `/var/log/archinstall/`. Ao registrar evidências, extraia a etapa, o erro e o layout sem incluir senhas, hashes de senha, chaves privadas, números de série ou dados pessoais. Se o instalador indicar possível instalação parcial, desligue a VM, desconecte o disco identificado na mensagem e anexe um novo `qcow2` vazio de pelo menos 24 GiB antes de repetir. O seletor rejeita discos com partições ou assinaturas reconhecidas.
 
 Antes de particionar, o instalador consulta os bancos dos mirrors configurados no live e o banco assinado da distro na ISO. O pacman resolve as dependências da base e do desktop em um banco temporário. Se faltar uma dependência, como a versão de Qt exigida pelo `quickshell-link-os`, consulte a mensagem do pacman e configure no live um espelho completo compatível com a ISO ou use uma imagem mais recente. O teste consulta os bancos naquele momento. Alterações nos mirrors e falhas durante o download dos pacotes ainda podem interromper a instalação. [Relatório da LOS-007](planning/DESKTOP_STACK_VALIDATION.md)

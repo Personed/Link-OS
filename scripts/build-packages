@@ -204,7 +204,8 @@ data_package base 'Base instalada da distribuição' \
     "$base_deps $DISTRO_KERNEL $DISTRO_ID-repo $DISTRO_ID-memory-config ${DISTRO_ID}ctl" "$input/base"
 
 desktop_deps=$(sed '/^[[:space:]]*#/d; /^[[:space:]]*$/d' "$ROOT/manifests/desktop-packages.txt")
-data_package desktop 'Seleção de aplicativos e serviços do desktop' "$DISTRO_ID-desktop-config $desktop_deps"
+data_package desktop 'Seleção de aplicativos e serviços do desktop' \
+    "$DISTRO_ID-desktop-config $desktop_deps" '' '' "$DISTRO_DESKTOP_PKGREL"
 
 installer_lib=$input/installer/usr/lib/$DISTRO_ID/installer
 mkdir -p "$input/installer/usr/bin" "$installer_lib"
