@@ -122,6 +122,32 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(result["summary"]["readinessPercent"], 100)
         self.assertEqual(result["readiness"]["status"], "ready")
 
+    def test_reviewed_gate_waits_for_a_transitive_prerequisite(self):
+        self.approve_all()
+        self.evidence["taskEvidence"].pop("LOS-004")
+
+        result = self.status()
+        tasks = {task["id"]: task for task in result["tasks"]}
+        gates = {gate["id"]: gate for gate in result["readiness"]["gates"]}
+        self.assertEqual(tasks["LOS-009"]["status"], "blocked")
+        self.assertEqual(gates["G3"]["status"], "blocked")
+        self.assertEqual(result["readiness"]["status"], "not_ready")
+        self.assertEqual(result["nextAction"]["taskId"], "LOS-004")
+
+    def test_next_action_points_to_reopened_prerequisite(self):
+        self.approve_all()
+        prerequisite = next(
+            issue for issue in self.snapshot["issues"]
+            if issue["body"] == "<!-- link-os-task: LOS-004 -->"
+        )
+        prerequisite.update(state="open", state_reason=None, labels=["status:blocked"])
+
+        result = self.status()
+        tasks = {task["id"]: task for task in result["tasks"]}
+        self.assertTrue(tasks["LOS-005"]["complete"])
+        self.assertEqual(tasks["LOS-005"]["status"], "blocked")
+        self.assertEqual(result["nextAction"]["taskId"], "LOS-004")
+
     def test_not_planned_issue_is_not_completed(self):
         self.approve_all()
         self.snapshot["issues"][0]["state_reason"] = "not_planned"
