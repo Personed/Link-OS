@@ -44,8 +44,8 @@ MULTILIB_REPOSITORY = (
 )
 
 
-def run(*command, capture=False):
-    return subprocess.run(command, check=True, text=True, capture_output=capture).stdout
+def run(*command, capture=False, timeout=None):
+    return subprocess.run(command, check=True, text=True, capture_output=capture, timeout=timeout).stdout
 
 
 def read_json(path):
@@ -213,14 +213,21 @@ def credentials(username):
 
 
 def wait_for_live_time_sync():
-    run("timedatectl", "set-ntp", "true")
-    print("Verificando sincronização do relógio da mídia live…", flush=True)
-    deadline = time.monotonic() + 45
-    while time.monotonic() < deadline:
-        state = run("timedatectl", "show", "--property=NTPSynchronized", "--value", capture=True)
-        if state.strip() == "yes":
-            return
-        time.sleep(1)
+    timeout = 45
+    deadline = time.monotonic() + timeout
+    try:
+        run("timedatectl", "set-ntp", "true", timeout=timeout)
+        print("Verificando sincronização do relógio da mídia live…", flush=True)
+        while (remaining := deadline - time.monotonic()) > 0:
+            state = run(
+                "timedatectl", "show", "--property=NTPSynchronized", "--value",
+                capture=True, timeout=remaining,
+            )
+            if state.strip() == "yes":
+                return
+            time.sleep(min(1, max(0, deadline - time.monotonic())))
+    except subprocess.TimeoutExpired:
+        pass
     raise ValueError("O relógio da VM não sincronizou. Verifique a rede e `timedatectl status`.")
 
 
