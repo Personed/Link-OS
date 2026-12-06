@@ -86,6 +86,26 @@ class GraphicsSelectionTests(unittest.TestCase):
             self.assertIn("vulkan-radeon, lib32-mesa, lib32-vulkan-icd-loader, lib32-vulkan-radeon", output.getvalue())
 
 
+class BootOptionsTests(unittest.TestCase):
+    def test_updates_compression_and_zswap_without_losing_root_mount_flags(self):
+        installer = load_installer()
+        original = (
+            "title Link OS\n"
+            "options\troot=UUID=fixture rootflags=noatime,subvol=/@,compress-force=zstd:3 zswap.enabled=1 rw\n"
+        )
+        expected = (
+            "title Link OS\n"
+            "options root=UUID=fixture rootflags=noatime,subvol=/@,compress=zstd:1 rw zswap.enabled=0\n"
+        )
+        self.assertEqual(installer.boot_options(original), expected)
+        self.assertEqual(installer.boot_options(expected), expected)
+
+    def test_rejects_a_conflicting_subvolume(self):
+        installer = load_installer()
+        with self.assertRaisesRegex(ValueError, "subvolume raiz esperado"):
+            installer.boot_options("options rootflags=subvol=@,subvol=@home\n")
+
+
 class DiskSelectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

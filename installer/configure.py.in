@@ -251,13 +251,20 @@ def boot_options(text):
     lines = text.splitlines(keepends=True)
     found_options = False
     for index, line in enumerate(lines):
-        if not line.startswith("options "):
+        fields = line.split()
+        if not fields or fields[0] != "options":
             continue
-        options = line.split()[1:]
-        root_flags = next((i for i, value in enumerate(options) if value.startswith("rootflags=")), None)
-        if root_flags is None or options[root_flags].split(",", 1)[0] != "rootflags=subvol=@":
+        options = fields[1:]
+        root_flags = [i for i, value in enumerate(options) if value.startswith("rootflags=")]
+        if len(root_flags) != 1:
+            raise ValueError("A entrada de boot deve conter exatamente uma opção rootflags.")
+        root_flag = root_flags[0]
+        flags = options[root_flag].removeprefix("rootflags=").split(",")
+        subvolumes = [flag for flag in flags if flag.startswith(("subvol=", "subvolid="))]
+        if subvolumes not in (["subvol=@"], ["subvol=/@"]):
             raise ValueError("A entrada de boot não referencia o subvolume raiz esperado.")
-        options[root_flags] = f"rootflags=subvol=@,{COMPRESSION}"
+        flags = [flag for flag in flags if flag.partition("=")[0] not in ("compress", "compress-force")]
+        options[root_flag] = "rootflags=" + ",".join([*flags, COMPRESSION])
         options = [value for value in options if not value.startswith("zswap.enabled=")]
         lines[index] = f"options {' '.join(options)} zswap.enabled=0\n"
         found_options = True
