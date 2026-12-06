@@ -509,6 +509,10 @@ def build_site(root, output, status):
     source = (root / "site").resolve()
     if output == root.resolve() or output.is_relative_to(source) or source.is_relative_to(output):
         raise ValueError("Diretório de saída precisa ser separado das fontes.")
+    assets = ("app.js", "styles.css")
+    for filename in ("index.html", *assets):
+        if not (source / filename).is_file():
+            raise ValueError(f"O site precisa conter {filename}.")
     output.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():
         if item.name == "data":
@@ -519,11 +523,9 @@ def build_site(root, output, status):
         else:
             shutil.copy2(item, target)
     index = output / "index.html"
-    if not index.is_file():
-        raise ValueError("O site precisa conter index.html.")
     # New HTML must never load an older cached interface after a Pages deployment.
     html = index.read_text(encoding="utf-8")
-    for filename in ("app.js", "styles.css"):
+    for filename in assets:
         asset = output / filename
         digest = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
         versioned_name = f"{asset.stem}.{digest}{asset.suffix}"

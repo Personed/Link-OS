@@ -121,6 +121,23 @@ class ReadinessTests(unittest.TestCase):
 
             self.assertFalse(output.exists())
 
+    def test_rebuild_refuses_to_reuse_a_missing_source_asset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "site"
+            source.mkdir()
+            (source / "index.html").write_text('<script src="./app.js"></script>')
+            (source / "app.js").write_text('/* previous application */')
+            (source / "styles.css").write_text('body {}')
+            output = root / "dist"
+            project.build_site(root, output, {"version": "previous"})
+
+            (source / "app.js").unlink()
+            with self.assertRaisesRegex(ValueError, r"O site precisa conter app\.js"):
+                project.build_site(root, output, {"version": "current"})
+
+            self.assertEqual(project.read_json(output / "data/status.json"), {"version": "previous"})
+
     def test_closed_issues_without_evidence_never_approve_iso(self):
         self.close_all()
         result = self.status()
