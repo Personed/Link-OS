@@ -122,8 +122,11 @@ class ReadinessTests(unittest.TestCase):
 
     def test_next_action_points_to_reopened_prerequisite(self):
         self.approve_all()
-        issues = project.mapped_issues(self.snapshot["issues"])
-        issues["LOS-004"].update(state="open", state_reason=None, labels=["status:blocked"])
+        prerequisite = next(
+            issue for issue in self.snapshot["issues"]
+            if issue["body"] == "<!-- link-os-task: LOS-004 -->"
+        )
+        prerequisite.update(state="open", state_reason=None, labels=["status:blocked"])
 
         result = self.status()
         tasks = {task["id"]: task for task in result["tasks"]}
