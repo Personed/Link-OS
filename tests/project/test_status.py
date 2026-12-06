@@ -71,7 +71,13 @@ class ReadinessTests(unittest.TestCase):
         return project.make_status(self.config, self.tasks, self.evidence, self.snapshot)
 
     def test_malformed_https_urls_fail_validation(self):
-        for url in ("https://[::1/release", "https://@example.org/release"):
+        for url in (
+            "https://[::1/release",
+            "https://@example.org/release",
+            "https://example.org:abc/release",
+            "https://example.org:65536/release",
+            "https://example.org:0/release",
+        ):
             with self.subTest(url=url):
                 self.evidence["candidate"]["releaseUrl"] = url
                 with self.assertRaisesRegex(ValueError, r"candidate\.releaseUrl inválido"):

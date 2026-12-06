@@ -60,6 +60,7 @@ def valid_url(value):
             and bool(parsed.hostname)
             and parsed.username is None
             and parsed.password is None
+            and parsed.port != 0
         )
     except ValueError:
         return False
