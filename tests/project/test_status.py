@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("project_tool", ROOT / "scripts/project.py")
@@ -69,6 +70,19 @@ class ReadinessTests(unittest.TestCase):
 
     def status(self):
         return project.make_status(self.config, self.tasks, self.evidence, self.snapshot)
+
+    def test_malformed_https_urls_fail_validation(self):
+        for url in (
+            "https://[::1/release",
+            "https://@example.org/release",
+            "https://example.org:abc/release",
+            "https://example.org:65536/release",
+            "https://example.org:0/release",
+        ):
+            with self.subTest(url=url):
+                self.evidence["candidate"]["releaseUrl"] = url
+                with self.assertRaisesRegex(ValueError, r"candidate\.releaseUrl inválido"):
+                    project.validate_project(self.config, self.tasks, self.evidence)
 
     def test_empty_repository_has_zero_proven_readiness(self):
         result = self.status()
@@ -167,8 +181,29 @@ class ReadinessTests(unittest.TestCase):
         duplicate = copy.deepcopy(self.snapshot["issues"][0])
         duplicate["number"] = 999
         self.snapshot["issues"].append(duplicate)
-        with self.assertRaises(ValueError):
-            self.status()
+        result = self.status()
+        self.assertIsNone(result["tasks"][0]["issueNumber"])
+        self.assertEqual(result["summary"]["completedTasks"], len(self.tasks) - 1)
+        self.assertEqual(result["summary"]["additionalIssues"], 2)
+
+    def test_multiple_task_ids_in_one_issue_do_not_claim_tasks(self):
+        self.close_all()
+        self.snapshot["issues"][0]["body"] += "\n<!-- link-os-task: LOS-002 -->\n"
+        result = self.status()
+        self.assertIsNone(result["tasks"][0]["issueNumber"])
+        self.assertEqual(result["tasks"][1]["issueNumber"], 2)
+        self.assertEqual(result["summary"]["additionalIssues"], 1)
+
+    def test_sync_skips_conflicting_ids_and_retains_independent_tasks(self):
+        self.close_all()
+        self.snapshot["issues"][0]["body"] += "\n<!-- link-os-task: LOS-002 -->\n"
+        github = Mock(token=None)
+        github.pages.return_value = self.snapshot["issues"][:2]
+        result = project.sync_issues(self.config, self.tasks, github, dry_run=True)
+        self.assertEqual(result["existing"], 1)
+        self.assertEqual(result["conflicts"], ["LOS-001"])
+        self.assertEqual(result["wouldCreate"], [task["id"] for task in self.tasks[2:]])
+        github.request.assert_not_called()
 
     def test_pull_requests_are_excluded(self):
         self.close_all()

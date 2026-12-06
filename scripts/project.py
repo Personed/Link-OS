@@ -53,8 +53,17 @@ def load_project(root=ROOT):
 def valid_url(value):
     if not isinstance(value, str):
         return False
-    parsed = urlparse(value)
-    return parsed.scheme == "https" and bool(parsed.hostname) and not parsed.username and not parsed.password
+    try:
+        parsed = urlparse(value)
+        return (
+            parsed.scheme == "https"
+            and bool(parsed.hostname)
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port != 0
+        )
+    except ValueError:
+        return False
 
 
 def requires_candidate(task):
@@ -202,19 +211,26 @@ class GitHub:
         raise RuntimeError("Paginação excedeu 10.000 registros; coleta interrompida sem publicar dados parciais.")
 
 
-def mapped_issues(issues):
+def mapped_issues(issues, known_ids):
     mapped = {}
+    duplicates = set()
+    malformed = set()
     for issue in issues:
         if "pull_request" in issue:
             continue
-        match = TASK_MARKER.search(issue.get("body") or "")
-        if not match:
-            continue
-        task_id = match.group(1)
-        if task_id in mapped:
-            raise ValueError(f"Duas issues usam o identificador {task_id}; resolva a duplicação.")
-        mapped[task_id] = issue
-    return mapped
+        task_ids = set(TASK_MARKER.findall(issue.get("body") or ""))
+        matches = task_ids & known_ids
+        if len(task_ids) > 1:
+            malformed.update(matches)
+        elif matches:
+            task_id = next(iter(matches))
+            if task_id in mapped:
+                duplicates.add(task_id)
+            else:
+                mapped[task_id] = issue
+    for task_id in duplicates:
+        del mapped[task_id]
+    return mapped, duplicates | (malformed - mapped.keys())
 
 
 def label_names(issue):
@@ -251,10 +267,13 @@ def task_issue_body(task, config):
 def sync_issues(config, tasks, github, dry_run=False):
     if not github.token and not dry_run:
         raise ValueError("GH_TOKEN ou GITHUB_TOKEN com issues:write é necessário para sincronizar tarefas.")
-    issues = [i for i in github.pages("/issues?state=all") if "pull_request" not in i]
-    mapped = mapped_issues(issues)
+    mapped, conflicts = mapped_issues(github.pages("/issues?state=all"), {t["id"] for t in tasks})
+    missing = [task for task in tasks if task["id"] not in mapped and task["id"] not in conflicts]
+    result = {"existing": len(mapped)}
+    if conflicts:
+        result["conflicts"] = sorted(conflicts)
     if dry_run:
-        return {"wouldCreate": [t["id"] for t in tasks if t["id"] not in mapped], "existing": len(mapped)}
+        return {**result, "wouldCreate": [task["id"] for task in missing]}
     labels = {item["name"] for item in github.pages("/labels")}
     desired = {
         "status:in-progress": ("B197FC", "Trabalho em execução"),
@@ -284,9 +303,7 @@ def sync_issues(config, tasks, github, dry_run=False):
             )
         milestone_numbers[milestone["id"]] = existing_milestones[title]["number"]
     created = []
-    for task in tasks:
-        if task["id"] in mapped:
-            continue
+    for task in missing:
         issue = github.request("POST", "/issues", {
             "title": f"[{task['id']}] {task['title']}",
             "body": task_issue_body(task, config),
@@ -296,9 +313,8 @@ def sync_issues(config, tasks, github, dry_run=False):
             ],
             "milestone": milestone_numbers[task["phase"]],
         })
-        mapped[task["id"]] = issue
         created.append({"id": task["id"], "number": issue["number"], "url": issue["html_url"]})
-    return {"created": created, "existing": len(mapped) - len(created), "total": len(mapped)}
+    return {**result, "created": created, "total": len(mapped) + len(created)}
 
 
 def evidence_current(record, candidate, require_candidate=False):
@@ -316,7 +332,7 @@ def evidence_current(record, candidate, require_candidate=False):
 def make_status(config, tasks, evidence, snapshot):
     validate_project(config, tasks, evidence)
     issues = [i for i in snapshot.get("issues", []) if "pull_request" not in i]
-    mapped = mapped_issues(issues)
+    mapped, _ = mapped_issues(issues, {task["id"] for task in tasks})
     candidate = evidence.get("candidate", {})
     releases = [
         release for release in snapshot.get("releases", [])
@@ -359,7 +375,7 @@ def make_status(config, tasks, evidence, snapshot):
     for task in output_tasks:
         if task["status"] == "todo" and any(by_id[d]["status"] != "verified" for d in task["dependencyIds"]):
             task["status"] = "blocked"
-    known_numbers = {issue["number"] for task_id, issue in mapped.items() if task_id in by_id}
+    known_numbers = {issue["number"] for issue in mapped.values()}
     extra_issues = [i for i in issues if i["number"] not in known_numbers]
     release_blockers = [
         i for i in issues if i.get("state") == "open"
