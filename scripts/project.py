@@ -432,7 +432,11 @@ def make_status(config, tasks, evidence, snapshot):
     if releases:
         release = releases[0]
         latest_release = {"status": "available", "name": release.get("name") or release["tag_name"], "url": release["html_url"]}
-    remaining = [t for t in output_tasks if t["required"] and t["status"] not in {"verified", "cancelled"}]
+    remaining = [
+        task for task in output_tasks
+        if task["required"] and task["status"] not in {"verified", "cancelled"}
+        and (not task["complete"] or task["status"] == "awaiting_validation")
+    ]
     remaining.sort(key=lambda t: (t["status"] == "blocked", t["priority"], t["id"]))
     next_task = remaining[0] if remaining else None
     synced = snapshot.get("syncStatus") == "live"

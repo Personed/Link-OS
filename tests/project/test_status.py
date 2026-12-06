@@ -118,6 +118,18 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(tasks["LOS-009"]["status"], "blocked")
         self.assertEqual(gates["G3"]["status"], "blocked")
         self.assertEqual(result["readiness"]["status"], "not_ready")
+        self.assertEqual(result["nextAction"]["taskId"], "LOS-004")
+
+    def test_next_action_points_to_reopened_prerequisite(self):
+        self.approve_all()
+        issues = project.mapped_issues(self.snapshot["issues"])
+        issues["LOS-004"].update(state="open", state_reason=None, labels=["status:blocked"])
+
+        result = self.status()
+        tasks = {task["id"]: task for task in result["tasks"]}
+        self.assertTrue(tasks["LOS-005"]["complete"])
+        self.assertEqual(tasks["LOS-005"]["status"], "blocked")
+        self.assertEqual(result["nextAction"]["taskId"], "LOS-004")
 
     def test_not_planned_issue_is_not_completed(self):
         self.approve_all()
