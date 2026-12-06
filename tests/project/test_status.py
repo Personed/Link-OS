@@ -70,6 +70,13 @@ class ReadinessTests(unittest.TestCase):
     def status(self):
         return project.make_status(self.config, self.tasks, self.evidence, self.snapshot)
 
+    def test_malformed_https_urls_fail_validation(self):
+        for url in ("https://[::1/release", "https://@example.org/release"):
+            with self.subTest(url=url):
+                self.evidence["candidate"]["releaseUrl"] = url
+                with self.assertRaisesRegex(ValueError, r"candidate\.releaseUrl inválido"):
+                    project.validate_project(self.config, self.tasks, self.evidence)
+
     def test_empty_repository_has_zero_proven_readiness(self):
         result = self.status()
         self.assertEqual(result["summary"]["readinessPassed"], 0)
