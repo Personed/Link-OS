@@ -105,6 +105,36 @@ class BootOptionsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "subvolume raiz esperado"):
             installer.boot_options("options rootflags=subvol=@,subvol=@home\n")
 
+    def test_leaves_entries_intact_when_one_entry_is_invalid(self):
+        installer = load_installer()
+        with TemporaryDirectory() as directory:
+            target = Path(directory)
+            entries = target / "boot/loader/entries"
+            entries.mkdir(parents=True)
+            valid = entries / f"first_{installer.KERNEL}.conf"
+            invalid = entries / f"second_{installer.KERNEL}.conf"
+            original = "options rootflags=subvol=@ rw\n"
+            valid.write_text(original)
+            invalid.write_text("options rootflags=subvol=@home rw\n")
+            (target / "etc").mkdir()
+            (target / "etc/fstab").write_text(
+                f"UUID=fixture / btrfs subvol=@,{installer.COMPRESSION} 0 0\n"
+                f"UUID=fixture /home btrfs subvol=@home,{installer.COMPRESSION} 0 0\n"
+            )
+            (target / "etc/shadow").write_text("testuser:$y$fixture\n")
+            (target / f"boot/vmlinuz-{installer.KERNEL}").touch()
+            (target / f"boot/initramfs-{installer.KERNEL}.img").touch()
+            (target / "boot/EFI/BOOT").mkdir(parents=True)
+            (target / "boot/EFI/BOOT/BOOTX64.EFI").touch()
+            with (
+                patch.object(installer, "mount_source", return_value="/dev/vda1"),
+                patch.object(installer, "run", return_value="/dev/vda"),
+                patch.object(Path, "glob", return_value=iter((valid, invalid))),
+            ):
+                with self.assertRaisesRegex(ValueError, "subvolume raiz esperado"):
+                    installer.verify_target(target, {"name": "/dev/vda"}, "testuser")
+            self.assertEqual(valid.read_text(), original)
+
 
 class DiskSelectionTests(unittest.TestCase):
     @classmethod

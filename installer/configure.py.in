@@ -309,8 +309,9 @@ def verify_target(target, disk, username):
     entries = list((target / "boot/loader/entries").glob(f"*_{KERNEL}.conf"))
     if not entries:
         raise ValueError(f"Entrada do systemd-boot ausente para {KERNEL}.")
-    for entry in entries:
-        entry.write_text(boot_options(entry.read_text()), encoding="utf-8")
+    updated_entries = [(entry, boot_options(entry.read_text())) for entry in entries]
+    for entry, text in updated_entries:
+        entry.write_text(text, encoding="utf-8")
 
 
 def write_repo_config(path, official_conf, repo_path, multilib):
