@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+from functools import cache
 import hashlib
 import json
 import os
@@ -356,8 +357,14 @@ def make_status(config, tasks, evidence, snapshot):
             "complete": complete,
         })
     by_id = {task["id"]: task for task in output_tasks}
+
+    @cache
+    def verified(task_id):
+        task = by_id[task_id]
+        return task["status"] == "verified" and all(verified(dep) for dep in task["dependencyIds"])
+
     for task in output_tasks:
-        if task["status"] == "todo" and any(by_id[d]["status"] != "verified" for d in task["dependencyIds"]):
+        if task["status"] in {"todo", "verified"} and any(not verified(dep) for dep in task["dependencyIds"]):
             task["status"] = "blocked"
     known_numbers = {issue["number"] for task_id, issue in mapped.items() if task_id in by_id}
     extra_issues = [i for i in issues if i["number"] not in known_numbers]
