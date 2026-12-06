@@ -183,6 +183,12 @@ class ReadinessTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.status()
 
+    def test_multiple_task_ids_in_one_issue_are_rejected(self):
+        self.close_all()
+        self.snapshot["issues"][0]["body"] += "\n<!-- link-os-task: LOS-002 -->\n"
+        with self.assertRaisesRegex(ValueError, "Mais de um identificador de tarefa na issue #1"):
+            self.status()
+
     def test_pull_requests_are_excluded(self):
         self.close_all()
         pull_request = copy.deepcopy(self.snapshot["issues"][0])

@@ -216,10 +216,12 @@ def mapped_issues(issues):
     for issue in issues:
         if "pull_request" in issue:
             continue
-        match = TASK_MARKER.search(issue.get("body") or "")
-        if not match:
+        task_ids = set(TASK_MARKER.findall(issue.get("body") or ""))
+        if not task_ids:
             continue
-        task_id = match.group(1)
+        if len(task_ids) > 1:
+            raise ValueError(f"Mais de um identificador de tarefa na issue #{issue.get('number', '?')}.")
+        task_id = next(iter(task_ids))
         if task_id in mapped:
             raise ValueError(f"Duas issues usam o identificador {task_id}; resolva a duplicação.")
         mapped[task_id] = issue
