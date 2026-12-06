@@ -507,7 +507,7 @@ def collect_snapshot(config, github):
 def build_site(root, output, status):
     output = output.resolve()
     source = (root / "site").resolve()
-    if output == root.resolve() or output == source or source.is_relative_to(output):
+    if output == root.resolve() or output.is_relative_to(source) or source.is_relative_to(output):
         raise ValueError("Diretório de saída precisa ser separado das fontes.")
     output.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():

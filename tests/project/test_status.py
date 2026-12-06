@@ -109,6 +109,18 @@ class ReadinessTests(unittest.TestCase):
             self.assertNotEqual(first[1], second[1])
             self.assertEqual((output / second[1]).read_text(), '/* updated interface */')
 
+    def test_build_site_refuses_output_inside_its_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "site"
+            source.mkdir()
+            output = source / "dist"
+
+            with self.assertRaisesRegex(ValueError, "Diretório de saída precisa ser separado"):
+                project.build_site(root, output, {})
+
+            self.assertFalse(output.exists())
+
     def test_closed_issues_without_evidence_never_approve_iso(self):
         self.close_all()
         result = self.status()
