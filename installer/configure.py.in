@@ -99,11 +99,18 @@ def validate_disk(disk):
     if disk["size"] < MIN_DISK_BYTES or disk["log-sec"] not in (512, 4096):
         raise ValueError(f"O disco deve ter pelo menos 24 GiB e setores de 512 ou 4096 bytes: {name}")
     device = Path(name)
-    if not stat.S_ISBLK(device.stat().st_mode):
-        raise ValueError(f"O caminho não identifica um dispositivo de bloco: {name}")
-    if any((Path("/sys/class/block") / device.resolve().name / "holders").iterdir()):
-        raise ValueError(f"O disco está em uso por outro dispositivo: {name}")
-    if run("wipefs", "--no-act", "--noheadings", "--output", "TYPE", name, capture=True).strip():
+    try:
+        if not stat.S_ISBLK(device.stat().st_mode):
+            raise ValueError(f"O caminho não identifica um dispositivo de bloco: {name}")
+        if any((Path("/sys/class/block") / device.resolve().name / "holders").iterdir()):
+            raise ValueError(f"O disco está em uso por outro dispositivo: {name}")
+    except FileNotFoundError as exc:
+        raise ValueError(f"O disco deixou de estar disponível: {name}") from exc
+    try:
+        signatures = run("wipefs", "--no-act", "--noheadings", "--output", "TYPE", name, capture=True)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError(f"Não foi possível ler as assinaturas do disco: {name}") from exc
+    if signatures.strip():
         raise ValueError(f"O disco contém uma assinatura reconhecida: {name}")
 
 
