@@ -62,3 +62,4 @@ cargo fmt --manifest-path "$manifest" -- --check
 cargo clippy --manifest-path "$manifest" --locked --offline --all-targets -- -D warnings
 cargo test --manifest-path "$manifest" --locked --offline
 cargo build --manifest-path "$manifest" --locked --offline --release
+python3 scripts/check-doctor.py "$manifest"
