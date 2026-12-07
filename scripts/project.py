@@ -26,6 +26,10 @@ HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
+def valid_hash(pattern, value):
+    return isinstance(value, str) and pattern.fullmatch(value) is not None
+
+
 def now():
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
@@ -74,7 +78,15 @@ def requires_candidate(task):
 
 
 def validate_project(config, tasks, evidence):
+    if not isinstance(evidence, dict):
+        raise ValueError("O arquivo de evidências deve conter um objeto JSON.")
     errors = []
+
+    def evidence_object(value, field):
+        if isinstance(value, dict):
+            return value
+        errors.append(f"O campo {field} deve ser um objeto JSON.")
+        return None
     if not isinstance(tasks, list):
         raise ValueError("project/tasks.json: tasks deve ser uma lista.")
     phases = {m["id"] for m in config["milestones"]}
@@ -129,30 +141,34 @@ def validate_project(config, tasks, evidence):
             gate = next((g for g in config["gates"] if g["id"] == gate_id), None)
             if gate and task["id"] not in gate.get("taskIds", []):
                 errors.append(f"{task['id']}: vínculo não recíproco com {gate_id}.")
-    candidate = evidence.get("candidate", {})
+    candidate = evidence_object(evidence.get("candidate", {}), "candidate") or {}
     for field, pattern in [("commit", HEX40), ("sha256", HEX64)]:
         value = candidate.get(field)
-        if value is not None and not pattern.fullmatch(value):
+        if value is not None and not valid_hash(pattern, value):
             errors.append(f"candidate.{field} inválido.")
     if candidate.get("releaseUrl") is not None and not valid_url(candidate["releaseUrl"]):
         errors.append("candidate.releaseUrl inválido.")
     for section, allowed in [("taskEvidence", set(ids)), ("gateEvidence", gates)]:
-        for key, record in evidence.get(section, {}).items():
+        records = evidence_object(evidence.get(section, {}), section) or {}
+        for key, value in records.items():
             if key not in allowed:
                 errors.append(f"Evidência de item desconhecido: {key}.")
+            record = evidence_object(value, f"{section}.{key}")
+            if record is None:
+                continue
             if record.get("status") not in {"pending", "passed", "failed"}:
                 errors.append(f"{key}: status de evidência inválido.")
             if record.get("status") == "passed":
                 needed = ("commit", "environment", "validatedAt", "links", "summary")
                 if any(not record.get(field) for field in needed):
                     errors.append(f"{key}: aprovação sem metadados completos.")
-                if not HEX40.fullmatch(record.get("commit", "")):
+                if not valid_hash(HEX40, record.get("commit")):
                     errors.append(f"{key}: commit de aprovação inválido.")
                 try:
                     date = dt.datetime.fromisoformat(record.get("validatedAt", "").replace("Z", "+00:00"))
                     if date.tzinfo is None:
                         errors.append(f"{key}: data sem fuso.")
-                except ValueError:
+                except (AttributeError, TypeError, ValueError):
                     errors.append(f"{key}: data de aprovação inválida.")
                 if not isinstance(record.get("links"), list) or not all(valid_url(u) for u in record.get("links", [])):
                     errors.append(f"{key}: links de evidência inválidos.")
@@ -163,7 +179,7 @@ def validate_project(config, tasks, evidence):
                 )
                 if needs_artifact:
                     artifact = record.get("artifactSha256")
-                    if not isinstance(artifact, str) or not HEX64.fullmatch(artifact):
+                    if not valid_hash(HEX64, artifact):
                         errors.append(f"{key}: falta SHA256 da ISO avaliada.")
     if errors:
         raise ValueError("\n".join(errors))
@@ -507,8 +523,12 @@ def collect_snapshot(config, github):
 def build_site(root, output, status):
     output = output.resolve()
     source = (root / "site").resolve()
-    if output == root.resolve() or output == source or source.is_relative_to(output):
+    if output == root.resolve() or output.is_relative_to(source) or source.is_relative_to(output):
         raise ValueError("Diretório de saída precisa ser separado das fontes.")
+    assets = ("app.js", "styles.css")
+    for filename in ("index.html", *assets):
+        if not (source / filename).is_file():
+            raise ValueError(f"O site precisa conter {filename}.")
     output.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():
         if item.name == "data":
@@ -519,11 +539,9 @@ def build_site(root, output, status):
         else:
             shutil.copy2(item, target)
     index = output / "index.html"
-    if not index.is_file():
-        raise ValueError("O site precisa conter index.html.")
     # New HTML must never load an older cached interface after a Pages deployment.
     html = index.read_text(encoding="utf-8")
-    for filename in ("app.js", "styles.css"):
+    for filename in assets:
         asset = output / filename
         digest = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
         versioned_name = f"{asset.stem}.{digest}{asset.suffix}"

@@ -84,6 +84,28 @@ class ReadinessTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, r"candidate\.releaseUrl inválido"):
                     project.validate_project(self.config, self.tasks, self.evidence)
 
+    def test_reports_evidence_fields_with_incorrect_json_types(self):
+        self.approve_all()
+        task_id = self.tasks[0]["id"]
+        self.evidence["candidate"]["sha256"] = 123
+        self.evidence["taskEvidence"][task_id].update(commit=None, validatedAt=None)
+
+        with self.assertRaises(ValueError) as error:
+            project.validate_project(self.config, self.tasks, self.evidence)
+
+        self.assertIn("candidate.sha256 inválido", str(error.exception))
+        self.assertIn(f"{task_id}: commit de aprovação inválido", str(error.exception))
+        self.assertIn(f"{task_id}: data de aprovação inválida", str(error.exception))
+
+    def test_reports_invalid_evidence_objects(self):
+        self.evidence.update(candidate=[], taskEvidence=None, gateEvidence={"G1": "invalid"})
+
+        with self.assertRaises(ValueError) as error:
+            project.validate_project(self.config, self.tasks, self.evidence)
+
+        for field in ("candidate", "taskEvidence", "gateEvidence.G1"):
+            self.assertIn(f"O campo {field} deve ser um objeto JSON.", str(error.exception))
+
     def test_empty_repository_has_zero_proven_readiness(self):
         result = self.status()
         self.assertEqual(result["summary"]["readinessPassed"], 0)
@@ -108,6 +130,35 @@ class ReadinessTests(unittest.TestCase):
             self.assertEqual(first[0], second[0])
             self.assertNotEqual(first[1], second[1])
             self.assertEqual((output / second[1]).read_text(), '/* updated interface */')
+
+    def test_build_site_refuses_output_inside_its_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "site"
+            source.mkdir()
+            output = source / "dist"
+
+            with self.assertRaisesRegex(ValueError, "Diretório de saída precisa ser separado"):
+                project.build_site(root, output, {})
+
+            self.assertFalse(output.exists())
+
+    def test_rebuild_refuses_to_reuse_a_missing_source_asset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "site"
+            source.mkdir()
+            (source / "index.html").write_text('<script src="./app.js"></script>')
+            (source / "app.js").write_text('/* previous application */')
+            (source / "styles.css").write_text('body {}')
+            output = root / "dist"
+            project.build_site(root, output, {"version": "previous"})
+
+            (source / "app.js").unlink()
+            with self.assertRaisesRegex(ValueError, r"O site precisa conter app\.js"):
+                project.build_site(root, output, {"version": "current"})
+
+            self.assertEqual(project.read_json(output / "data/status.json"), {"version": "previous"})
 
     def test_closed_issues_without_evidence_never_approve_iso(self):
         self.close_all()
