@@ -136,6 +136,24 @@ class BootOptionsTests(unittest.TestCase):
             self.assertEqual(valid.read_text(), original)
 
 
+class ClockSynchronizationTests(unittest.TestCase):
+    def test_clock_query_uses_the_remaining_deadline(self):
+        installer = load_installer()
+        with (
+            patch.object(installer.time, "monotonic", side_effect=[100, 140]),
+            patch.object(
+                installer, "run", side_effect=[None, subprocess.TimeoutExpired("timedatectl", 5)],
+            ) as run,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            with self.assertRaisesRegex(ValueError, "não sincronizou"):
+                installer.wait_for_live_time_sync()
+        self.assertEqual(run.call_args_list, [
+            call("timedatectl", "set-ntp", "true", timeout=45),
+            call("timedatectl", "show", "--property=NTPSynchronized", "--value", capture=True, timeout=5),
+        ])
+
+
 class DiskSelectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
