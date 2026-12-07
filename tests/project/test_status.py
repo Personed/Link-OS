@@ -97,6 +97,15 @@ class ReadinessTests(unittest.TestCase):
         self.assertIn(f"{task_id}: commit de aprovação inválido", str(error.exception))
         self.assertIn(f"{task_id}: data de aprovação inválida", str(error.exception))
 
+    def test_reports_invalid_evidence_objects(self):
+        self.evidence.update(candidate=[], taskEvidence=None, gateEvidence={"G1": "invalid"})
+
+        with self.assertRaises(ValueError) as error:
+            project.validate_project(self.config, self.tasks, self.evidence)
+
+        for field in ("candidate", "taskEvidence", "gateEvidence.G1"):
+            self.assertIn(f"O campo {field} deve ser um objeto JSON.", str(error.exception))
+
     def test_empty_repository_has_zero_proven_readiness(self):
         result = self.status()
         self.assertEqual(result["summary"]["readinessPassed"], 0)

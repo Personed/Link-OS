@@ -78,7 +78,15 @@ def requires_candidate(task):
 
 
 def validate_project(config, tasks, evidence):
+    if not isinstance(evidence, dict):
+        raise ValueError("O arquivo de evidências deve conter um objeto JSON.")
     errors = []
+
+    def evidence_object(value, field):
+        if isinstance(value, dict):
+            return value
+        errors.append(f"O campo {field} deve ser um objeto JSON.")
+        return None
     if not isinstance(tasks, list):
         raise ValueError("project/tasks.json: tasks deve ser uma lista.")
     phases = {m["id"] for m in config["milestones"]}
@@ -133,7 +141,7 @@ def validate_project(config, tasks, evidence):
             gate = next((g for g in config["gates"] if g["id"] == gate_id), None)
             if gate and task["id"] not in gate.get("taskIds", []):
                 errors.append(f"{task['id']}: vínculo não recíproco com {gate_id}.")
-    candidate = evidence.get("candidate", {})
+    candidate = evidence_object(evidence.get("candidate", {}), "candidate") or {}
     for field, pattern in [("commit", HEX40), ("sha256", HEX64)]:
         value = candidate.get(field)
         if value is not None and not valid_hash(pattern, value):
@@ -141,9 +149,13 @@ def validate_project(config, tasks, evidence):
     if candidate.get("releaseUrl") is not None and not valid_url(candidate["releaseUrl"]):
         errors.append("candidate.releaseUrl inválido.")
     for section, allowed in [("taskEvidence", set(ids)), ("gateEvidence", gates)]:
-        for key, record in evidence.get(section, {}).items():
+        records = evidence_object(evidence.get(section, {}), section) or {}
+        for key, value in records.items():
             if key not in allowed:
                 errors.append(f"Evidência de item desconhecido: {key}.")
+            record = evidence_object(value, f"{section}.{key}")
+            if record is None:
+                continue
             if record.get("status") not in {"pending", "passed", "failed"}:
                 errors.append(f"{key}: status de evidência inválido.")
             if record.get("status") == "passed":
