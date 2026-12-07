@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "status": "healthy",
+  "checks": [
+    {
+      "id": "os",
+      "label": "Sistema",
+      "status": "healthy",
+      "detail": "Debian GNU/Linux 13 (trixie) (ID=debian)"
+    },
+    {
+      "id": "profile",
+      "label": "Perfil da distribuição",
+      "status": "not_applicable",
+      "detail": "Identidade ausente em /usr/lib/distro/identity."
+    },
+    {
+      "id": "kernel",
+      "label": "Kernel",
+      "status": "healthy",
+      "detail": "6.18.64 (x86_64)"
+    },
+    {
+      "id": "gpu",
+      "label": "GPU e driver",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner (container-other)."
+    },
+    {
+      "id": "session",
+      "label": "Sessão gráfica",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner (container-other)."
+    },
+    {
+      "id": "zram",
+      "label": "Zram e swap",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner (container-other)."
+    },
+    {
+      "id": "zswap",
+      "label": "Zswap",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner (container-other)."
+    },
+    {
+      "id": "NetworkManager.service",
+      "label": "NetworkManager",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "greetd.service",
+      "label": "Gerenciador de login",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "caelestia-shell.service",
+      "label": "Caelestia Shell",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "hyprpolkitagent.service",
+      "label": "Autenticação gráfica",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "pipewire.service",
+      "label": "PipeWire",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "pipewire-pulse.service",
+      "label": "PipeWire Pulse",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "wireplumber.service",
+      "label": "WirePlumber",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "xdg-desktop-portal.service",
+      "label": "Portal de desktop",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "xdg-desktop-portal-hyprland.service",
+      "label": "Portal Hyprland",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "xdg-desktop-portal-gtk.service",
+      "label": "Portal GTK",
+      "status": "not_applicable",
+      "detail": "Executando em contêiner."
+    },
+    {
+      "id": "repositories",
+      "label": "Repositórios pacman",
+      "status": "not_applicable",
+      "detail": "pacman-conf ausente neste sistema."
+    }
+  ]
+}

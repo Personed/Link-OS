@@ -21,6 +21,10 @@ A primeira ISO de desenvolvimento é registrada no [relatório da LOS-009](plann
 
 Os artefatos de teste estão em `work/local-validation/`. `initial/x86_64/` e `updated/x86_64/` contêm os pacotes e bancos assinados das duas versões testadas. `external/` contém o pacote Rubik. `update.log`, `external-sources.log` e `doctor-arch.json` registram os resultados. O perfil UEFI da rodada final está em `work/iso/build.4PLctgfA/desktop/`. Esses arquivos são gerados de desenvolvimento e estão fora do controle de versão.
 
+A rodada local da LOS-019 de 7 de dezembro de 2026 comparou as saídas humana e JSON do `distroctl doctor` em Debian 13 x86_64 com as leituras de `/etc/os-release` e do kernel. As duas saídas apresentaram as mesmas 18 checagens. O esquema JSON 1 reportou duas saudáveis e 16 não aplicáveis, incluindo a sessão gráfica no contêiner. O diagnóstico saiu com código 0 e os argumentos inválidos com código 2. [Exemplo JSON](../project/evidence/los019/doctor-debian13.json)
+
+Os oito testes Rust passaram. A regressão cobre X11 e TTY com variáveis de tela herdadas e a detecção de Wayland quando o tipo de sessão está ausente. Os testes também cobrem fontes ausentes e permissão insuficiente. Um relatório com informação indisponível retorna 3 e um relatório com problemas retorna 1. A comparação com as leituras diretas do sistema instalado em VM segue pendente. [LOS-019](https://github.com/Personed/Link-OS/issues/19)
+
 ## Nível 2 · VM
 
 A candidata da LOS-009 iniciou por UEFI em QEMU com OVMF e TCG. O ensaio live verificou terminal Wayland, rede virtual, abertura do instalador e saída da sessão. O relatório registra os resultados por memória, o diagnóstico de horário e o alcance dos testes de rede. [LOS-010](planning/LIVE_BOOT_VALIDATION.md)
