@@ -151,7 +151,8 @@ class DiskSelectionTests(unittest.TestCase):
     def test_lists_eligible_disks_without_serials(self):
         zram = dict(self.disk, name="/dev/zram0", size=8 * 1024**3)
         occupied = dict(self.disk, name="/dev/vdb", children=[{"name": "/dev/vdb1"}])
-        disks = {disk["name"]: disk for disk in (zram, occupied, self.disk)}
+        detached = dict(self.disk, name="/dev/vdc")
+        disks = {disk["name"]: disk for disk in (zram, occupied, detached, self.disk)}
         stdout = io.StringIO()
         with (
             patch.object(self.installer, "get_disks", return_value=disks),
@@ -162,6 +163,8 @@ class DiskSelectionTests(unittest.TestCase):
             contextlib.redirect_stdout(stdout),
         ):
             stat.S_ISBLK.return_value = True
+            disk_stat = types.SimpleNamespace(st_mode=0)
+            path.return_value.stat.side_effect = [FileNotFoundError("/dev/vdc"), disk_stat, disk_stat]
             block_dir = path.return_value.__truediv__.return_value
             block_dir.__truediv__.return_value.iterdir.return_value = ()
             self.assertEqual(self.installer.choose_disk(), self.disk)
@@ -169,6 +172,7 @@ class DiskSelectionTests(unittest.TestCase):
         self.assertIn("/dev/vda  32.0 GiB  Virtio", output)
         self.assertNotIn("/dev/zram0", output)
         self.assertNotIn("/dev/vdb", output)
+        self.assertNotIn("/dev/vdc", output)
         self.assertNotIn(self.disk["serial"], output)
         self.assertEqual(run.call_count, 2)
 
