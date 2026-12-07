@@ -1,5 +1,7 @@
 # Validação
 
+O [ensaio de backup e restauração](planning/BACKUP_RESTORE_VALIDATION.md) documenta a cópia e a conferência de dados antes da migração.
+
 A primeira rodada local ocorreu em 3 de dezembro de 2026 em Debian 13 x86_64, com kernel `6.18.64`. Os testes de pacman usaram um contêiner Arch oficial e descartável. As verificações posteriores em VM têm seus próprios relatórios.
 
 A primeira ISO de desenvolvimento é registrada no [relatório da LOS-009](planning/ISO_BUILD_VALIDATION.md).
