@@ -324,18 +324,22 @@ fn classify_session(
     hyprland: bool,
     target: bool,
 ) -> (bool, Observation) {
-    let session_type = match (session_type, wayland, x11) {
-        (Some("wayland"), _, _) | (_, true, _) => "Wayland",
-        (Some("x11"), _, _) | (_, _, true) => "X11",
-        _ => {
-            return (
-                false,
-                (
-                    Status::NotApplicable,
-                    "Execute dentro de uma sessão gráfica para verificá-la.".to_owned(),
-                ),
-            );
-        }
+    let session_type = match session_type {
+        Some("wayland") => Some("Wayland"),
+        Some("x11") => Some("X11"),
+        Some("tty") => None,
+        _ if wayland => Some("Wayland"),
+        _ if x11 => Some("X11"),
+        _ => None,
+    };
+    let Some(session_type) = session_type else {
+        return (
+            false,
+            (
+                Status::NotApplicable,
+                "Execute dentro de uma sessão gráfica para verificá-la.".to_owned(),
+            ),
+        );
     };
     let desktop = desktop.unwrap_or("desktop não identificado");
     let status = if target && (!hyprland || session_type != "Wayland") {
@@ -734,6 +738,23 @@ mod tests {
                  .0,
             Status::Healthy
         );
+    }
+
+    #[test]
+    fn explicit_session_type_takes_precedence_over_display_variables() {
+        let (active, (status, detail)) =
+            classify_session(Some("x11"), None, true, true, true, true);
+        assert!(active);
+        assert_eq!(status, Status::Problem);
+        assert!(detail.starts_with("X11"));
+
+        let (active, (status, _)) = classify_session(Some("tty"), None, true, true, false, true);
+        assert!(!active);
+        assert_eq!(status, Status::NotApplicable);
+
+        let (active, (status, _)) = classify_session(None, None, true, false, true, true);
+        assert!(active);
+        assert_eq!(status, Status::Healthy);
     }
 
     #[test]
