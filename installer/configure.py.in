@@ -106,7 +106,11 @@ def validate_disk(disk):
             raise ValueError(f"O disco está em uso por outro dispositivo: {name}")
     except FileNotFoundError as exc:
         raise ValueError(f"O disco deixou de estar disponível: {name}") from exc
-    if run("wipefs", "--no-act", "--noheadings", "--output", "TYPE", name, capture=True).strip():
+    try:
+        signatures = run("wipefs", "--no-act", "--noheadings", "--output", "TYPE", name, capture=True)
+    except subprocess.CalledProcessError as exc:
+        raise ValueError(f"Não foi possível ler as assinaturas do disco: {name}") from exc
+    if signatures.strip():
         raise ValueError(f"O disco contém uma assinatura reconhecida: {name}")
 
 
